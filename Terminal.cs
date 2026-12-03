@@ -80,7 +80,7 @@ static class Terminal
     }
 
     /// <summary>Starts a new Claude window. Returns false (and the reason) when it could not.</summary>
-    public static bool Ac(Ayarlar a, string klasor, out string hata)
+    public static bool Ac(Ayarlar a, string klasor, out string hata, string? komut = null)
     {
         hata = "";
         try
@@ -89,14 +89,15 @@ static class Terminal
             bool wt = a.Terminal == "wt" && WtYolu() != null;
             if (wt)
             {
-                var arg = $"-w new {(a.OdakModu ? "--focus " : "")}new-tab -d \"{klasor}\" {KabukKomutu(a.Kabuk, a.Komut, klasor, true)}";
+                var arg = $"-w new {(a.OdakModu ? "--focus " : "")}new-tab -d \"{klasor}\" {KabukKomutu(a.Kabuk, komut ?? a.Komut, klasor, true)}";
+                TerminalBekle();
                 Process.Start(new ProcessStartInfo("wt.exe", arg) { UseShellExecute = true });
             }
             else
             {
                 // conhost.exe forces the classic console window even where Windows Terminal is the default terminal
                 KonsolBekle();
-                Process.Start(new ProcessStartInfo("conhost.exe", KabukKomutu(a.Kabuk, a.Komut, klasor, false)) { UseShellExecute = false, WorkingDirectory = klasor });
+                Process.Start(new ProcessStartInfo("conhost.exe", KabukKomutu(a.Kabuk, komut ?? a.Komut, klasor, false)) { UseShellExecute = false, WorkingDirectory = klasor });
             }
             Kayit.Yaz($"new Claude: {(wt ? "wt" : "conhost")} {a.Kabuk} in {klasor}");
             return true;
@@ -111,6 +112,22 @@ static class Terminal
     static DateTime sonBekleme;
 
     static void KonsolBekle() { lock (kilit) { beklenen++; sonBekleme = DateTime.Now; } }
+
+    // Windows Terminal windows: same rule. A terminal you opened yourself (a build, ssh, anything) is left alone;
+    // it joins only when Claude runs in it (Claude's title or a hook signal).
+    static int beklenenWt;
+    static DateTime sonWtBekleme;
+    static void TerminalBekle() { lock (kilit) { beklenenWt++; sonWtBekleme = DateTime.Now; } }
+
+    /// <summary>A Windows Terminal window just appeared: is it one we started?</summary>
+    public static bool BeklenenTerminal()
+    {
+        lock (kilit)
+        {
+            if (beklenenWt <= 0 || (DateTime.Now - sonWtBekleme).TotalSeconds > 8) { beklenenWt = 0; return false; }
+            beklenenWt--; return true;
+        }
+    }
 
     /// <summary>A console window just appeared: is it one we are waiting for?</summary>
     public static bool BeklenenKonsol()

@@ -47,7 +47,7 @@ static class Surum
     public static void UygulaVeYenidenBaslat()
     {
         var m = Yonetici();
-        if (m != null && bekleyen != null) m.ApplyUpdatesAndRestart(bekleyen);
+        if (m != null && bekleyen != null) { Bekci.Durdur(); m.ApplyUpdatesAndRestart(bekleyen); }
     }
 
     /// <summary>On a normal quit, install the downloaded version so the next start is already new.</summary>

@@ -7,6 +7,7 @@ namespace Clauding;
 sealed partial class Yonetici
 {
     Panel? panel;
+    OzelPanelPenceresi? ozelPanel;
     KurulumPenceresi? kurulum;
     bool kayitModu; // the panel is recording a shortcut: our hotkeys are released meanwhile
 
@@ -137,6 +138,47 @@ sealed partial class Yonetici
 
     void AyarlariAc() => KurulumAc(false);
 
+    // ---------- custom panel (settings: OzelPanel = path of a local HTML page) ----------
+
+    bool OzelPanelVar => !string.IsNullOrWhiteSpace(ayar.OzelPanel) && File.Exists(Environment.ExpandEnvironmentVariables(ayar.OzelPanel));
+
+    string? OzelPanelAdi => OzelPanelVar ? (string.IsNullOrWhiteSpace(ayar.OzelPanelAd) ? "Panel" : ayar.OzelPanelAd) : null;
+
+    /// <summary>Top-bar button / tray: unfold the panel under the top bar, or fold it back.</summary>
+    void OzelPanelDegistir()
+    {
+        if (!OzelPanelVar) return;
+        if (ozelPanel == null || ozelPanel.IsDisposed)
+        {
+            var p = ozelPanel = new OzelPanelPenceresi(Environment.ExpandEnvironmentVariables(ayar.OzelPanel));
+            p.Mesaj += m =>
+            {
+                if (m.GetProperty("t").GetString() != "odakla") return;
+                var ad = (m.TryGetProperty("ad", out var a) ? a.GetString() : null)?.Trim() ?? "";
+                if (ad.Length == 0) return;
+                var h = basliklar.Where(x => Yonetilen(x.Key) && (x.Value.Contains(ad, StringComparison.OrdinalIgnoreCase) || (x.Value.Length > 3 && ad.Contains(x.Value, StringComparison.OrdinalIgnoreCase))))
+                                 .Select(x => x.Key).FirstOrDefault();
+                if (h != IntPtr.Zero) Odakla(h); else System.Media.SystemSounds.Beep.Play();
+            };
+            p.ResizeEnd += (_, _) => { ayar.OzelPanelKonum = new[] { p.Left, p.Top, p.Width, p.Height }; ayar.Kaydet(); };
+            p.Degisti += SahneIste;
+        }
+        if (ozelPanel.Acik) ozelPanel.Kapat();
+        else if (ozelPanel.OdakKaybindanBeriMs > 500) ozelPanel.Ac(OzelPanelYeri());
+    }
+
+    /// <summary>Centered just under the scene's top bar; the size the user last dragged it to (default 1500×900).</summary>
+    Rectangle OzelPanelYeri()
+    {
+        var s = sahneAna.Visible ? sahneAna.Bounds : AnaEkran().WorkingArea;
+        int ust = sahneAna.Visible ? Math.Max(0, ayar.UstBar + sahneAna.UstEk - 8) : 0;
+        var k = ayar.OzelPanelKonum;
+        int w = k.Length >= 4 ? k[2] : 1500, h = k.Length >= 4 ? k[3] : 900;
+        w = Math.Min(w, s.Width - 2 * ayar.Kenar);
+        h = Math.Min(h, s.Height - ust - ayar.Kenar);
+        return new Rectangle(s.X + (s.Width - w) / 2, s.Y + ust, w, h);
+    }
+
     void KurulumAc(bool onboarding)
     {
         if (kurulum != null && !kurulum.IsDisposed)
@@ -174,7 +216,8 @@ sealed partial class Yonetici
                 tasma = ayar.AnaEkranKapasite, ikinciEkran = ayar.IkinciEkraniKullan,
                 tema = ayar.Tema, vurgu = ayar.Vurgu, efekt = ayar.Efekt, animasyonMs = ayar.AnimasyonMs,
                 guncelle = ayar.GuncellemeDenetle, makroKlavye = ayar.MakroKlavye, kapanisMetni = ayar.KapanisMetni,
-                odakModu = ayar.OdakModu, rehberBekleme = ayar.RehberBekleme, tekGorevDugmesi = ayar.TekGorevDugmesi,
+                odakModu = ayar.OdakModu, cikis = ayar.CikistaTerminaller,
+                bildirim = ayar.Bildirim, kota = ayar.KotaGoster, tumTerminaller = ayar.TumTerminaller, rehberBekleme = ayar.RehberBekleme, tekGorevDugmesi = ayar.TekGorevDugmesi,
             },
             algilanan = new
             {
@@ -269,6 +312,10 @@ sealed partial class Yonetici
                 case "tekGorevDugmesi": ayar.TekGorevDugmesi = v.GetBoolean(); diz = true; break;
                 case "makroKlavye": ayar.MakroKlavye = v.GetBoolean(); kisayol = true; break;
                 case "kapanisMetni": ayar.KapanisMetni = v.GetString() ?? ""; break;
+                case "cikis": ayar.CikistaTerminaller = v.GetString() is "kapat" or "birak" ? v.GetString()! : "sor"; break;
+                case "bildirim": ayar.Bildirim = v.GetString() is "hepsi" or "kapali" ? v.GetString()! : "izin"; break;
+                case "kota": KotaAyari(v.GetBoolean()); break;
+                case "tumTerminaller": TumTerminallerAyari(v.GetBoolean()); break;
                 case "rehberBekleme": ayar.RehberBekleme = Math.Clamp(v.GetInt32(), 0, 3000); break;
                 case "mod":
                 {

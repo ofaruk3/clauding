@@ -28,6 +28,7 @@ sealed partial class Yonetici : ApplicationContext
     readonly List<IntPtr> sira = new();                  // tiled order
     readonly HashSet<IntPtr> ayrik = new();              // pulled out (floating)
     readonly HashSet<IntPtr> konsollar = new();          // classic console windows we manage
+    readonly HashSet<IntPtr> terminaller = new();        // Windows Terminal windows we manage (started by us or running Claude)
     readonly Dictionary<IntPtr, bool> buyuk = new();     // last known maximized state
     readonly Dictionary<IntPtr, Karo> karolar = new();   // where each tiled window is
     readonly Dictionary<IntPtr, (string durum, DateTime zaman)> isaret = new(); // izin | bitti (from hooks)
@@ -79,6 +80,9 @@ sealed partial class Yonetici : ApplicationContext
     {
         if (basladi) return;
         basladi = true;
+        // a previous run died and its watchdog could not clean up (e.g. the PC lost power): give those windows back
+        // before anything else; the ones running Claude are taken again right below
+        Bekci.GeriVer();
         void Kanca(uint a, uint b) => kancalar.Add(N.SetWinEventHook(a, b, IntPtr.Zero, olayCb, 0, 0, N.WINEVENT_OUTOFCONTEXT | N.WINEVENT_SKIPOWNPROCESS));
         Kanca(N.EVENT_SYSTEM_FOREGROUND, N.EVENT_SYSTEM_FOREGROUND);
         Kanca(N.EVENT_SYSTEM_MOVESIZESTART, N.EVENT_SYSTEM_MOVESIZEEND);
@@ -100,6 +104,7 @@ sealed partial class Yonetici : ApplicationContext
         Kayit.Yaz($"tiling started: {sira.Count} windows, {kisayolEylem.Count} shortcuts, taken: {(kisayolHatalari.Count == 0 ? "none" : string.Join(", ", kisayolHatalari))}");
         if (kisayolHatalari.Count > 0)
             tepsi.ShowBalloonTip(6000, "Clauding", Metin.T("kisayolDolu", string.Join(", ", kisayolHatalari)), ToolTipIcon.Warning);
+        EklerBasla();
         _ = GuncellemeDenetle(false);
     }
 
@@ -109,7 +114,15 @@ sealed partial class Yonetici : ApplicationContext
     {
         if (h == IntPtr.Zero || !N.IsWindowVisible(h) || N.GetWindow(h, N.GW_OWNER) != IntPtr.Zero) return false;
         var s = N.Sinif(h);
-        return s == N.TerminalSinifi || (s == N.KonsolSinifi && konsollar.Contains(h));
+        return (s == N.TerminalSinifi && (ayar.TumTerminaller || terminaller.Contains(h))) || (s == N.KonsolSinifi && konsollar.Contains(h));
+    }
+
+    /// <summary>A terminal window shows a Claude title: from now on it is ours.</summary>
+    void ClaudeIseTani(IntPtr h)
+    {
+        var s = N.Sinif(h);
+        if ((s == N.TerminalSinifi || s == N.KonsolSinifi) && N.IsWindowVisible(h) && ClaudeBasligi(N.Baslik(h).Trim()))
+            (s == N.TerminalSinifi ? terminaller : konsollar).Add(h);
     }
 
     bool Yonetilen(IntPtr h) => h != IntPtr.Zero && sira.Contains(h) && N.IsWindow(h);
@@ -122,7 +135,7 @@ sealed partial class Yonetici : ApplicationContext
         var bulunan = new List<IntPtr>();
         N.EnumWindows((h, _) =>
         {
-            if (N.Sinif(h) == N.KonsolSinifi && N.IsWindowVisible(h) && ClaudeBasligi(N.Baslik(h).Trim())) konsollar.Add(h);
+            ClaudeIseTani(h);
             if (Uygun(h)) bulunan.Add(h);
             return true;
         }, IntPtr.Zero);
@@ -149,7 +162,8 @@ sealed partial class Yonetici : ApplicationContext
         var komsu = (h == odak || h == sonOdak || N.GetAncestor(N.GetForegroundWindow(), N.GA_ROOT) == h) ? Komsu(h) : IntPtr.Zero;
         if (gorevdenGizli.Remove(h) && N.IsWindowVisible(h)) Gorev.Goster(h);
         bool vardi = sira.Remove(h);
-        ayrik.Remove(h); buyuk.Remove(h); karolar.Remove(h); basliklar.Remove(h); faaliyet.Remove(h); konsollar.Remove(h);
+        if (vardi) OturumPenceresiGitti(h);
+        ayrik.Remove(h); buyuk.Remove(h); karolar.Remove(h); basliklar.Remove(h); faaliyet.Remove(h); konsollar.Remove(h); terminaller.Remove(h);
         IsaretSil(h); TutamakSil(h); KucultGuncelle(h, false); yeniler.Remove(h); animler.Remove(h); kapanis.Remove(h);
         if (vardi) DizIste(true);
         if (komsu != IntPtr.Zero) { kapananKomsu = komsu; kapanisOdakZ.Stop(); kapanisOdakZ.Start(); }
@@ -238,12 +252,12 @@ sealed partial class Yonetici : ApplicationContext
         diziliyor = true;
         karolar.Clear();
         var anaAlan = CalismaAlani();
-        anaPlan = PlanYap(IcAlan(anaAlan), anaSayi);
+        anaPlan = PlanYap(IcAlan(anaAlan, sahneAna), anaSayi);
         var anaKarolar = Izgara(sahneAna, anaAlan, anaPlan, Duzen(anaPlan));
         for (int i = 0; i < anaSayi; i++) karolar[aktif[i]] = anaKarolar[i];
         if (ikinci != null && ikSay > 0)
         {
-            var ikPlan = PlanYap(IcAlan(ikinci.Value), ikSay);
+            var ikPlan = PlanYap(IcAlan(ikinci.Value, sahneIkinci), ikSay);
             var ikKarolar = Izgara(sahneIkinci, ikinci.Value, ikPlan, null);
             for (int i = 0; i < ikSay; i++) karolar[aktif[anaSayi + i]] = ikKarolar[i];
         }
@@ -420,6 +434,7 @@ sealed partial class Yonetici : ApplicationContext
     /// </summary>
     void GorevSenkron()
     {
+        if (gorevDugmesi.IsDisposed) return; // a late window event during quit
         bool tek = basladi && ayar.TekGorevDugmesi && !duraklat;
         var dizili = sira.Where(h => !ayrik.Contains(h) && N.IsWindow(h)).ToList();
         if (grupKucuk && dizili.Any(h => !N.IsIconic(h))) grupKucuk = false;
@@ -430,6 +445,7 @@ sealed partial class Yonetici : ApplicationContext
             if (gizle) { Gorev.Gizle(h); gorevdenGizli.Add(h); } // repeated on purpose: Explorer sometimes puts a button back
             else if (gorevdenGizli.Remove(h)) Gorev.Goster(h);
         }
+        Bekci.Yaz(sira.Where(N.IsWindow));
         if (tek && !gorevDugmesi.Visible) { gorevDugmesi.Yerles(CalismaAlani()); gorevDugmesi.Ac(); }
         else if (!tek && gorevDugmesi.Visible) gorevDugmesi.Hide();
     }
@@ -522,7 +538,13 @@ sealed partial class Yonetici : ApplicationContext
             switch (ev)
             {
                 case N.EVENT_OBJECT_SHOW:
-                    if (N.Sinif(h) == N.KonsolSinifi && N.GetWindow(h, N.GW_OWNER) == IntPtr.Zero && Terminal.BeklenenKonsol()) konsollar.Add(h);
+                    if (N.GetWindow(h, N.GW_OWNER) == IntPtr.Zero)
+                    {
+                        var sn = N.Sinif(h);
+                        if (sn == N.KonsolSinifi && Terminal.BeklenenKonsol()) konsollar.Add(h);
+                        else if (sn == N.TerminalSinifi && !terminaller.Contains(h) && Terminal.BeklenenTerminal()) terminaller.Add(h);
+                        else ClaudeIseTani(h);
+                    }
                     if (Uygun(h)) Ekle(h);
                     break;
                 case N.EVENT_OBJECT_DESTROY:
@@ -567,6 +589,7 @@ sealed partial class Yonetici : ApplicationContext
                     break;
                 case N.EVENT_OBJECT_NAMECHANGE:
                     if (sira.Contains(h)) { if (BaslikOku(h)) SahneIste(); }
+                    else if (basladi && !duraklat) { ClaudeIseTani(h); if (Uygun(h)) Ekle(h); } // claude started in a terminal of your own
                     break;
             }
         }
@@ -643,8 +666,11 @@ sealed partial class Yonetici : ApplicationContext
             case "klasorMenu": KlasorSeciciAc(new Point(Sayi("x"), Sayi("y"))); break;
             case "gerital": HepsiniGeriTak(); break;
             case "rehber": PaneliAc(false); break;
+            case "panel": OzelPanelDegistir(); break;
             case "ayarlar": AyarlariAc(); break;
             case "ekran": EkranDegistir(); break;
+            case "gizle": GizleGoster(); break;
+            case "ustEk": { int v = Math.Clamp(Sayi("px"), 0, 200); if (v != s.UstEk) { s.UstEk = v; Diz(true); } break; }
             case "kapat": { var h = Id("id"); if (Yonetilen(h)) KapatBas(h); break; }
             case "alan": AlanAyarla(m.GetProperty("ad").GetString() ?? "tam"); break;
             case "dizilim": DizilimAyarla(m.GetProperty("ad").GetString() ?? "auto"); break;
@@ -701,7 +727,7 @@ sealed partial class Yonetici : ApplicationContext
         {
             if (!s.Visible) continue;
             var alan = s == sahneAna ? CalismaAlani() : IkinciAlan() ?? Rectangle.Empty;
-            var plan = s == sahneAna ? anaPlan : PlanYap(IcAlan(alan), karolar.Count(kv => kv.Value.Sahne == s));
+            var plan = s == sahneAna ? anaPlan : PlanYap(IcAlan(alan, s), karolar.Count(kv => kv.Value.Sahne == s));
             var simdi = DateTime.Now;
             var karoListe = karolar.Where(kv => kv.Value.Sahne == s).Select(kv =>
             {
@@ -728,10 +754,11 @@ sealed partial class Yonetici : ApplicationContext
                 ikinci = s.Ikinci,
                 dil = ayar.EtkinDil, tema = ayar.Tema, vurgu = ayar.Vurgu, efekt = ayar.Efekt,
                 w = alan.Width, h = alan.Height,
-                bosluk = ayar.Bosluk, kenar = ayar.Kenar, ust = ayar.UstBar, baslik = ayar.Baslik,
-                alan = AlanAdi(), dizilim = ayar.Dizilim, yon = plan.Sutunlu ? "c" : "r",
+                bosluk = ayar.Bosluk, kenar = ayar.Kenar, ust = ayar.UstBar + s.UstEk, ustEk = s.UstEk, baslik = ayar.Baslik,
+                alan = AlanAdi(), dizilim = EtkinDizilim(), yon = plan.Sutunlu ? "c" : "r",
                 ekranW = AnaEkran().WorkingArea.Width, ekranH = AnaEkran().WorkingArea.Height,
                 ekranSayisi = Screen.AllScreens.Length, anim = sahneAnim,
+                panel = s.Ikinci ? null : OzelPanelAdi, panelAcik = ozelPanel?.Acik == true,
                 toplam = sira.Count, ayrik = ayrik.Count,
                 izin = isaret.Count(x => x.Value.durum == "izin"),
                 bitti = isaret.Count(x => x.Value.durum == "bitti"),
@@ -739,8 +766,9 @@ sealed partial class Yonetici : ApplicationContext
                 klasorler = ayar.Klasorler.Select(k => new { ad = k.Gorunen, yol = k.Yol }),
                 varsayilan = ayar.VarsayilanKlasor,
                 kapanisMetni = !string.IsNullOrWhiteSpace(ayar.KapanisMetni),
-                kisayol = new { yeni = Okunur("yeni"), ekran = Okunur("ekran"), rehber = Okunur("rehber"), ayir = Okunur("ayir"), buyut = Okunur("buyut"), kapat = Okunur("kapat") },
+                kisayol = new { yeni = Okunur("yeni"), ekran = Okunur("ekran"), rehber = Okunur("rehber"), gizle = Okunur("gizle"), ayir = Okunur("ayir"), buyut = Okunur("buyut"), kapat = Okunur("kapat") },
                 karolar = karoListe,
+                kota = KotaVerisi(),
             };
             s.Durum(JsonSerializer.Serialize(durum));
         }
@@ -757,12 +785,15 @@ sealed partial class Yonetici : ApplicationContext
 
     // ---------- hook signals ----------
 
-    public void SinyalAl(string durum, IntPtr h)
+    public void SinyalAl(string durum, IntPtr h, string sid = "", string cwd = "")
     {
         if (durum == "ayarlar") { AyarlariAc(); return; }
+        if (durum == "cikis") { SynchronizationContext.Current?.Post(_ => Cik(), null); return; } // not inside SendMessage: Cik may show a dialog
         if (h == IntPtr.Zero || !N.IsWindow(h) || !basladi) return;
         if (N.Sinif(h) == N.KonsolSinifi) konsollar.Add(h); // a Claude in a classic console reported itself
+        else if (N.Sinif(h) == N.TerminalSinifi) terminaller.Add(h); // ... or in a Windows Terminal window
         if (Uygun(h) && !sira.Contains(h)) Ekle(h);
+        if (sid != "" && sira.Contains(h)) OturumGordu(h, sid, cwd);
         if (durum == "bitti" && kapanis.TryGetValue(h, out var kp) && kp.durum == "kaydediliyor") { kapanis[h] = ("hazir", DateTime.Now); SahneIste(); }
         if (durum == "temizle") { IsaretSil(h); return; }
         if (N.GetAncestor(N.GetForegroundWindow(), N.GA_ROOT) == h) return; // you are looking at it
@@ -772,6 +803,7 @@ sealed partial class Yonetici : ApplicationContext
         N.DwmSetWindowAttribute(h, N.DWMWA_BORDER_COLOR, ref cr, 4);
         SahneIste();
         TepsiYazisi();
+        BildirimGonder(h, durum);
     }
 
     void IsaretSil(IntPtr h)
@@ -784,6 +816,7 @@ sealed partial class Yonetici : ApplicationContext
 
     protected override void ExitThreadCore()
     {
+        EklerBitir();
         foreach (var k in kancalar) N.UnhookWinEvent(k);
         if (fareKanca != IntPtr.Zero) N.UnhookWindowsHookEx(fareKanca);
         foreach (var h in isaret.Keys.ToList()) IsaretSil(h);
@@ -820,10 +853,11 @@ sealed partial class Yonetici : ApplicationContext
                     var cds = Marshal.PtrToStructure<N.COPYDATASTRUCT>(m.LParam);
                     var s = Marshal.PtrToStringUni(cds.lpData, cds.cbData / 2).TrimEnd('\0');
                     var p = s.Split('|');
-                    if (p.Length == 2 && long.TryParse(p[1], out var h))
+                    if (p.Length >= 2 && long.TryParse(p[1], out var h))
                     {
                         var durum = p[0]; var hw = new IntPtr(h);
-                        y.Ertele(() => y.SinyalAl(durum, hw));
+                        string sid = p.Length > 2 ? p[2] : "", cwd = p.Length > 3 ? p[3] : "";
+                        y.Ertele(() => y.SinyalAl(durum, hw, sid, cwd));
                     }
                 }
                 catch { }

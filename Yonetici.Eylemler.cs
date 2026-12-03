@@ -422,7 +422,9 @@ sealed partial class Yonetici
         m.Items.Add(Metin.T("bekleyen") + K("bekleyen"), null, (_, _) => BekleyeneGit());
         duraklatMenu = new ToolStripMenuItem(Metin.T("duraklat") + K("duraklat"), null, (_, _) => Duraklat()) { Checked = duraklat };
         m.Items.Add(duraklatMenu);
+        GeriAcMenusu(m);
         m.Items.Add(new ToolStripSeparator());
+        if (OzelPanelVar) m.Items.Add(Metin.T("ozelPanel"), null, (_, _) => OzelPanelDegistir());
         m.Items.Add(Metin.T("kisayollar") + K("rehber"), null, (_, _) => PaneliAc(true));
         m.Items.Add(Metin.T("ayarlar"), null, (_, _) => AyarlariAc());
         baslangicMenu = new ToolStripMenuItem(Metin.T("baslangic"), null, (_, _) => { BaslangicKaydi.Ayarla(!BaslangicKaydi.Acik); baslangicMenu!.Checked = BaslangicKaydi.Acik; }) { Checked = BaslangicKaydi.Acik };
@@ -439,7 +441,7 @@ sealed partial class Yonetici
         });
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add($"Clauding {Surum.Simdiki}", null, (_, _) => Process.Start(new ProcessStartInfo(Surum.Depo) { UseShellExecute = true }));
-        m.Items.Add(Metin.T("cikis"), null, (_, _) => ExitThread());
+        m.Items.Add(Metin.T("cikis"), null, (_, _) => Cik());
         var eski = tepsi.ContextMenuStrip;
         tepsi.ContextMenuStrip = m;
         eski?.Dispose();
@@ -459,12 +461,18 @@ sealed partial class Yonetici
     async Task GuncellemeDenetle(bool elle)
     {
         if (!elle && !ayar.GuncellemeDenetle) return;
+        if (!elle) { ayar.SonDenetim = DateTime.UtcNow; ayar.Kaydet(); }
         try
         {
             var yeni = await Surum.DenetleVeIndir();
             if (yeni != null)
             {
-                tepsi.ShowBalloonTip(6000, "Clauding", Metin.T("guncelVar", yeni), ToolTipIcon.Info);
+                // announce each version once; the tray keeps "Restart to update" until you do
+                if (elle || yeni != ayar.SonBildirilenSurum)
+                {
+                    tepsi.ShowBalloonTip(6000, "Clauding", Metin.T("guncelVar", yeni), ToolTipIcon.Info);
+                    ayar.SonBildirilenSurum = yeni; ayar.Kaydet();
+                }
                 TepsiMenusunuYenile();
             }
             else if (elle) tepsi.ShowBalloonTip(3000, "Clauding", Surum.Kurulu ? Metin.T("guncelYok") : Metin.T("guncelYok") + " (dev build)", ToolTipIcon.Info);

@@ -49,10 +49,14 @@ function ciz(d) {
   const r = document.documentElement.style;
   r.setProperty("--kenar", px(d.kenar) + "px");
   r.setProperty("--ust", px(d.ust) + "px");
+  r.setProperty("--ust-ek", px(d.ustEk || 0) + "px");
   r.setProperty("--baslik", px(d.baslik) + "px");
   r.setProperty("--bosluk", px(d.bosluk) + "px");
   document.body.classList.toggle("izin-var", d.izin > 0);
   document.getElementById("ekranDugme").hidden = !(d.ekranSayisi > 1);
+  const pd = document.getElementById("panelDugme");
+  pd.hidden = !d.panel;
+  if (d.panel) { pd.firstChild.textContent = d.panel; pd.classList.toggle("acik", !!d.panelAcik); }
   // language, theme, accent, effects
   if (d.dil && d.dil !== window.dil) { window.dil = d.dil; dilUygula(); }
   document.documentElement.dataset.tema = d.tema || "charcoal";
@@ -67,6 +71,7 @@ function ciz(d) {
 
   ozetCiz(d);
   document.querySelectorAll(".alan").forEach((b) => b.classList.toggle("secili", b.dataset.alan === d.alan));
+  sigdir();
   $gerial.hidden = d.ayrik === 0;
   $gerial.textContent = T("ayrikGeri", d.ayrik);
 
@@ -94,7 +99,22 @@ function ozetCiz(d) {
   if (d.izin) p.push(`<b class="izin">${d.izin}</b> ${T("izinBekliyor")}`);
   if (d.bitti) p.push(`<b class="bitti">${d.bitti}</b> ${T("bitti")}`);
   if (ikinci) p.unshift(T("tasanlar"));
-  $ozet.innerHTML = p.join('<span class="ara">/</span>');
+  $ozet.innerHTML = '<span class="sayac">' + p.join('<span class="ara">/</span>') + "</span>" + kotaCiz(d.kota);
+}
+
+// optional usage meter: "5h [bar] 34% · week [bar] 12%", reset times in the tooltip.
+// The bar's gradient spans the whole track (green → orange → red), the fill only uncovers it, so the colour at the tip is the level.
+function kotaCiz(k) {
+  if (!k || ikinci) return "";
+  const yuzde = (v) => (v == null ? "–" : window.dil === "tr" ? "%" + Math.round(v) : Math.round(v) + "%");
+  const saat = (s) => (s ? new Date(s * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "");
+  const ipucu = `${T("kotaBes")} ${yuzde(k.bes)} → ${saat(k.besSifir)}&#10;${T("kotaHafta")} ${yuzde(k.hafta)} → ${saat(k.haftaSifir)}`;
+  // reset time comes formatted by the app (PC time zone + Windows clock format); the browser demo formats its own
+  const cubuk = (ad, v, sifir) => {
+    const d = v == null ? 0 : Math.max(0, Math.min(100, v));
+    return `<span class="kota-kalem">${ad}<span class="kota-cubuk"><i style="clip-path:inset(0 ${100 - d}% 0 0)"></i></span><b class="${v >= 90 ? "kota-dolu" : ""}">${yuzde(v)}</b>${sifir ? `<span class="kota-sifir">↻ ${sifir}</span>` : ""}</span>`;
+  };
+  return `<span class="kota" title="${ipucu}">${cubuk(T("kotaBesK"), k.bes, k.besSaat)}${cubuk(T("kotaHaftaK"), k.hafta, k.haftaSaat)}</span>`;
 }
 
 function karoKur(k, yeni) {
@@ -362,10 +382,46 @@ function ipuclari(d) {
   document.getElementById("yeni").title = T("yeniAc") + ek(k.yeni);
   document.getElementById("ekranDugme").title = T("oburEkranAc") + ek(k.ekran);
   document.getElementById("tuslarDugme").title = T("kisayollarAc") + ek(k.rehber);
+  document.getElementById("gizleDugme").title = T("gizleAc") + ek(k.gizle);
 }
+// Narrow screen (a portrait monitor): when the counts and usage meter don't fit beside the buttons, the bar gets a
+// second row for them (the app moves the tiles down by that much); if even the buttons alone don't fit, they drop
+// their text labels (the tooltips stay). Measured in single-row form every time, so it can also switch back.
+const SATIR2 = 30;
+let ikiSatir = false;
+function sigdir() {
+  if (!durum) return;
+  const b = document.body, W = window.innerWidth, once = ikiSatir;
+  b.classList.remove("iki-satir", "sik", "dar", "cok-dar");
+  const cs = getComputedStyle(document.querySelector(".ust"));
+  const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const marka = document.querySelector(".marka").offsetWidth, ozet = $ozet.scrollWidth;
+  const sag = document.getElementById("ustSag").scrollWidth;
+  const pd = document.getElementById("panelDugme"), panel = pd.hidden ? 0 : pd.offsetWidth + 40;
+  const sol = marka + (ozet ? 20 + ozet : 0);
+  const tek = (panel ? 2 * Math.max(sol, sag) + panel : sol + sag + 24) + pad;
+  ikiSatir = tek > (once ? W - 40 : W);
+  b.classList.toggle("iki-satir", ikiSatir);
+  b.classList.toggle("sik", ikiSatir && marka + 8 + sag + pad > W);
+  // labels gone and still too wide: the area buttons (full / left half / right half) go too, the layout buttons stay
+  if (b.classList.contains("sik")) b.classList.toggle("cok-dar", marka + 8 + document.getElementById("ustSag").scrollWidth + pad > W);
+  // second row still too long: the counts go (each tile's header already says the same), the meter stays
+  b.classList.toggle("dar", ikiSatir && !!$ozet.querySelector(".kota") && ozet - 50 + pad > W);
+  const ek = ikiSatir ? SATIR2 : 0;
+  if (!host) { // browser demo: redraw with the tiles moved down, as the app would
+    if (ikiSatir !== once) window.dispatchEvent(new Event("resize"));
+  } else if (Math.round(ek * (window.devicePixelRatio || 1)) !== (durum.ustEk || 0)) {
+    gonder({ t: "ustEk", px: Math.round(ek * (window.devicePixelRatio || 1)) });
+  }
+}
+window.addEventListener("resize", sigdir);
+document.fonts && document.fonts.ready.then(sigdir);
+
 $gerial.addEventListener("click", () => gonder({ t: "gerital" }));
 document.getElementById("tuslarDugme").addEventListener("click", () => gonder({ t: "rehber" }));
 document.getElementById("ekranDugme").addEventListener("click", () => gonder({ t: "ekran" }));
+document.getElementById("gizleDugme").addEventListener("click", () => gonder({ t: "gizle" }));
+document.getElementById("panelDugme").addEventListener("click", () => gonder({ t: "panel" }));
 
 // ---------- host messages ----------
 if (host) {
@@ -374,7 +430,7 @@ if (host) {
 } else {
   // opened in a normal browser: demo state, so the look can be judged without the app
   const demo = (n) => {
-    const W = innerWidth * devicePixelRatio, H = innerHeight * devicePixelRatio, k = 18, u = 52, g = 18;
+    const W = innerWidth * devicePixelRatio, H = innerHeight * devicePixelRatio, k = 18, u = 52 + (ikiSatir ? SATIR2 * devicePixelRatio : 0), g = 18;
     const durumlar = ["calisiyor", "izin", "bitti", "bos", "calisiyor", "bos", "calisiyor", "bitti"];
     const adlar = ["Refactor the billing service", "Landing page hero", "Fix flaky login test", "Write the release notes", "Migrate to Postgres 17", "Design tokens cleanup", "Profile the image worker", "Docs: getting started"];
     const satir = n <= 3 ? 1 : 2, karolar = [];
@@ -387,9 +443,12 @@ if (host) {
           baslik: adlar[i], durum: durumlar[i], sn: 60 * (i * 3 + 2), odak: i === 0 });
     }
     const q = new URLSearchParams(location.search);
-    return { t: "durum", w: W, h: H, bosluk: g, kenar: k, ust: u, baslik: 34, alan: "tam", dizilim: "auto", yon: "r", toplam: n, ayrik: 0,
+    return { t: "durum", w: W, h: H, bosluk: g, kenar: k, ust: u, ustEk: ikiSatir ? SATIR2 * devicePixelRatio : 0, baslik: 34, alan: "tam", dizilim: "auto", yon: "r", toplam: n, ayrik: 0,
       izin: 1, bitti: 2, calisan: 3, karolar, dil: q.get("dil") || "en", tema: q.get("tema") || "charcoal", vurgu: q.get("vurgu") || "#ff6a38", efekt: true,
-      ekranSayisi: 2, kisayol: { yeni: "Ctrl+Win+Alt+N", ekran: "Ctrl+Win+Alt+M", rehber: "Ctrl+Win+Alt+K", kapat: "Ctrl+Win+Alt+Q" } };
+      ekranSayisi: 2, kisayol: { yeni: "Ctrl+Win+Alt+N", ekran: "Ctrl+Win+Alt+M", rehber: "Ctrl+Win+Alt+K", gizle: "Ctrl+Win+Alt+H", kapat: "Ctrl+Win+Alt+Q" },
+      kota: q.has("kota") ? { bes: +(q.get("kota").split(",")[0] || 34), hafta: +(q.get("kota").split(",")[1] || 72), besSifir: Date.now() / 1000 + 7200, haftaSifir: Date.now() / 1000 + 400000,
+        besSaat: new Date(Date.now() + 7200e3).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        haftaSaat: new Date(Date.now() + 400000e3).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) } : null };
   };
   window.addEventListener("resize", () => ciz(demo(+(new URLSearchParams(location.search).get("n") || 6))));
   ciz(demo(+(new URLSearchParams(location.search).get("n") || 6)));

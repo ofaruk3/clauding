@@ -42,6 +42,16 @@ class Ayarlar
     public bool OdakModu { get; set; } = true;
     /// <summary>if set, Close first types this into Claude and closes after Claude answers (empty = close right away)</summary>
     public string KapanisMetni { get; set; } = "";
+    /// <summary>what Quit does with open Claude terminals: sor (ask) | kapat (close them) | birak (leave them as normal windows)</summary>
+    public string CikistaTerminaller { get; set; } = "sor";
+
+    // ---------- custom panel ----------
+    /// <summary>optional local HTML page that unfolds from the top bar (button in the middle, or tray → Panel); its folder is served as the page root. Empty = no panel.</summary>
+    public string OzelPanel { get; set; } = "";
+    /// <summary>label of the top-bar button that unfolds it (empty = "Panel")</summary>
+    public string OzelPanelAd { get; set; } = "";
+    /// <summary>last size the user dragged it to: x, y, w, h (only w and h are used; it always unfolds centered under the top bar)</summary>
+    public int[] OzelPanelKonum { get; set; } = Array.Empty<int>();
 
     // ---------- layout ----------
     /// <summary>screen the work area lives on (device name; empty = main screen)</summary>
@@ -103,6 +113,16 @@ class Ayarlar
 
     // ---------- app ----------
     public bool GuncellemeDenetle { get; set; } = true;
+    /// <summary>last automatic update check (checked again every 12 hours and after the PC wakes up)</summary>
+    public DateTime SonDenetim { get; set; }
+    /// <summary>the update the balloon already announced (announce each version once)</summary>
+    public string SonBildirilenSurum { get; set; } = "";
+    /// <summary>Windows notification when a Claude needs you and you are in another app: izin (asks for input) | hepsi (also finished) | kapali</summary>
+    public string Bildirim { get; set; } = "izin";
+    /// <summary>show the 5-hour / weekly usage in the top bar. Reads the Claude Code login on this PC and asks api.anthropic.com, nothing else.</summary>
+    public bool KotaGoster { get; set; }
+    /// <summary>manage every Windows Terminal window, not only the ones running Claude (the 0.1.2 behaviour)</summary>
+    public bool TumTerminaller { get; set; }
     /// <summary>one "Clauding" taskbar button for the group instead of one button per terminal</summary>
     public bool TekGorevDugmesi { get; set; } = true;
 

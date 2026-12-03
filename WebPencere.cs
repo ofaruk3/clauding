@@ -10,13 +10,15 @@ class WebPencere : Form
     protected readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(14, 14, 13) };
     bool hazir;
     readonly List<string> bekleyen = new();
-    readonly string sayfa;
+    readonly string sayfa, host, kok;
     public event Action<JsonElement>? Mesaj;
     public event Action? Hazir;
 
-    public WebPencere(string sayfa, bool gorevCubugu)
+    public WebPencere(string sayfa, bool gorevCubugu, string? kok = null, string host = "sahne.local")
     {
         this.sayfa = sayfa;
+        this.host = host;
+        this.kok = kok ?? Path.Combine(AppContext.BaseDirectory, "web");
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = gorevCubugu;
         StartPosition = FormStartPosition.Manual;
@@ -50,7 +52,7 @@ class WebPencere : Form
             c.Settings.IsStatusBarEnabled = false;
             c.Settings.IsZoomControlEnabled = false;
             c.Settings.AreBrowserAcceleratorKeysEnabled = false;
-            c.SetVirtualHostNameToFolderMapping("sahne.local", Path.Combine(AppContext.BaseDirectory, "web"), CoreWebView2HostResourceAccessKind.Allow);
+            c.SetVirtualHostNameToFolderMapping(host, kok, CoreWebView2HostResourceAccessKind.Allow);
             c.NewWindowRequested += (_, a) => { a.Handled = true; Ac(a.Uri); };
             c.WebMessageReceived += (_, a) =>
             {
@@ -66,7 +68,7 @@ class WebPencere : Form
                 }
                 catch (Exception e) { Kayit.Yaz($"{sayfa} message error: {e.Message}"); }
             };
-            c.Navigate("https://sahne.local/" + sayfa);
+            c.Navigate($"https://{host}/{sayfa}");
         }
         catch (Exception ex) { Kayit.Yaz($"{sayfa} could not open: {ex.Message}"); }
     }

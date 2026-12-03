@@ -26,6 +26,7 @@ static class OzTest
         Bak(P(Yonetici.PlanHesapla(3800, 2000, 7, "main", false, "rows", 1100, 2, 18)) == "c:1,3,3", "main + two stacks 7");
         Bak(P(Yonetici.PlanHesapla(1040, 1800, 3, "auto", false, "rows", 1100, 2, 18)) == "r:1,1,1", "portrait simple = rows");
         Bak(P(Yonetici.PlanHesapla(1040, 1800, 6, "cols", true, "main", 1100, 2, 18)) == "c:1,3,2", "portrait advanced uses its own preset");
+        Bak(P(Yonetici.PlanHesapla(1040, 1800, 3, "auto", false, "cols", 1100, 2, 18)) == "r:3", "portrait simple follows its own choice too");
 
         // shortcuts
         Bak(Ayarlar.KisayolCoz("Ctrl+Win+Alt+N", out var m1, out var v1) && v1 == (uint)Keys.N && (m1 & (N.MOD_CONTROL | N.MOD_WIN | N.MOD_ALT)) == (N.MOD_CONTROL | N.MOD_WIN | N.MOD_ALT), "parse Ctrl+Win+Alt+N");

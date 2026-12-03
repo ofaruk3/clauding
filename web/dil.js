@@ -2,6 +2,7 @@
 // Strings for the scene and the shortcuts panel. The host sends `dil` ("en" | "tr") with every state.
 window.DIL = {
   en: {
+    kotaBes: "5-hour limit", kotaHafta: "Weekly limit", kotaBesK: "5h", kotaHaftaK: "week",
     pencere: "windows", calisiyor: "working", izinBekliyor: "waiting for you", bitti: "done", tasanlar: "overflow",
     simdi: "just now", dk: "min", sa: "h", once: "ago", bos: "idle",
     metaCalisiyor: "working · {0}", metaIzin: "needs you", metaBitti: "done · {0}",
@@ -9,6 +10,7 @@ window.DIL = {
     dizilim: "layout", dAuto: "Auto grid", dCols: "Columns", dMain: "Main + stack", dRows: "Rows",
     oburEkran: "other display", oburEkranAc: "Move the work area to the other display",
     kisayollar: "shortcuts", kisayollarAc: "Every shortcut",
+    gizleAc: "Minimise every Claude (taskbar button brings them back)",
     ayarlarAc: "Settings", yeniClaude: "new claude", yeniAc: "New Claude in your default folder", klasorAc: "Pick a folder",
     ayrikGeri: "{0} detached · bring back",
     ayir: "Detach", buyut: "Maximize",
@@ -17,6 +19,7 @@ window.DIL = {
     ayirDisari: "detach: {0}", genislik: "width", yukseklik: "height",
   },
   tr: {
+    kotaBes: "5 saatlik limit", kotaHafta: "Haftalık limit", kotaBesK: "5s", kotaHaftaK: "hafta",
     pencere: "pencere", calisiyor: "çalışıyor", izinBekliyor: "seni bekliyor", bitti: "bitti", tasanlar: "taşanlar",
     simdi: "az önce", dk: "dk", sa: "sa", once: "önce", bos: "boşta",
     metaCalisiyor: "çalışıyor · {0}", metaIzin: "seni bekliyor", metaBitti: "bitti · {0}",
@@ -24,6 +27,7 @@ window.DIL = {
     dizilim: "dizilim", dAuto: "Otomatik ızgara", dCols: "Sütunlar", dMain: "Ana + yığın", dRows: "Satırlar",
     oburEkran: "öbür ekran", oburEkranAc: "Çalışma alanını öbür ekrana taşı",
     kisayollar: "kısayollar", kisayollarAc: "Bütün kısayollar",
+    gizleAc: "Bütün Claude'ları küçült (görev çubuğu düğmesi geri getirir)",
     ayarlarAc: "Ayarlar", yeniClaude: "yeni claude", yeniAc: "Varsayılan klasörde yeni Claude", klasorAc: "Klasör seç",
     ayrikGeri: "{0} ayrık · geri al",
     ayir: "Ayır", buyut: "Büyüt",

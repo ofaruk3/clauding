@@ -23,7 +23,7 @@ Running five Claude Code sessions at once means five terminal windows to arrange
 ## Install
 
 1. Download `Clauding-win-Setup.exe` from the [latest release](https://github.com/ofaruk3/clauding/releases/latest) and run it. It installs for your user only (no admin rights) and installs the .NET 9 Desktop Runtime if it is missing.
-2. The installer is not code-signed yet, so Windows SmartScreen may warn you. Choose **More info → Run anyway**.
+2. The installer is not code-signed yet, so Windows SmartScreen may warn you. Choose **More info → Run anyway**. Every release is built by GitHub Actions from the tagged source in this repository ([workflow](.github/workflows/release.yml)), and the release notes list the SHA-256 of each file so you can check what you downloaded (`Get-FileHash Clauding-win-Setup.exe`).
 3. A short setup walks you through the shell, your project folders, the status hooks, the shortcut key, the layout and the look. Everything can be changed later in **Settings** (tray icon → Settings…).
 
 **Requirements:** Windows 10 or 11, [Claude Code](https://docs.anthropic.com/en/docs/claude-code/setup) on your PATH. Windows Terminal is recommended; without it Clauding uses the classic console.
@@ -48,17 +48,28 @@ Clauding never uses <kbd>Ctrl</kbd>+<kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kb
 
 ## Status hooks and privacy
 
-To know when a Claude is waiting for you, Clauding adds three hooks to `~/.claude/settings.json` (`Notification`, `Stop`, `UserPromptSubmit`). Each one runs `Clauding.exe --signal …`, which only tells the running app which window the event came from. Nothing is read from your conversations and nothing leaves your PC.
+To know when a Claude is waiting for you, Clauding adds three hooks to `~/.claude/settings.json` (`Notification`, `Stop`, `UserPromptSubmit`). Each one runs `Clauding.exe --signal …`, which tells the running app which window the event came from, plus the conversation's id and folder that Claude Code hands every hook. Those two are kept in `%APPDATA%\Clauding\sessions.json` so Clauding can reopen your last conversations (`claude --resume <id>`) after a restart; a conversation you close yourself is dropped from the list. Nothing is read from your conversations and nothing leaves your PC.
 
 The hooks sit next to your own hooks and never replace them. Before the first change, a copy is saved as `settings.json.clauding-backup`. Turning the hooks off in Settings, or uninstalling Clauding, removes exactly those three entries.
 
-Clauding makes one kind of network request: the update check against this repository's releases (it can be turned off).
+**What Clauding touches**
+
+| | |
+|---|---|
+| Windows | Only terminal windows running Claude or opened from Clauding (General → *Manage every Windows Terminal window* widens that). Other apps and your own terminals are never moved. |
+| Files it writes | its settings, `sessions.json`, logs, the three hook entries above |
+| Files it reads | `~/.claude/settings.json` (hooks); `~/.claude/.credentials.json` only if you turn on the usage meter |
+| Network | the update check against this repository's releases (can be turned off); `api.anthropic.com/api/oauth/usage` only if you turn on the usage meter (off by default) |
+| Telemetry | none |
+
+If Clauding is killed or crashes, a small watchdog copy of it gives your terminals their taskbar buttons back, so no window is left unreachable.
 
 ## Files
 
 | What | Where |
 |---|---|
 | Settings | `%APPDATA%\Clauding\settings.json` |
+| Last conversations (for reopening) | `%APPDATA%\Clauding\sessions.json` |
 | Logs | `%LOCALAPPDATA%\ClaudingData\logs` (tray → Report a problem… zips them to your desktop) |
 | App | `%LOCALAPPDATA%\Clauding` |
 
@@ -80,6 +91,12 @@ Run the built `Clauding.exe` directly to try it. Copies that were not installed 
 ## FAQ
 
 **Does it work with WSL?** Yes, Claude starts inside your default WSL distribution. The status hooks are not available there yet, so WSL tiles show "working" from the window title but not "needs you".
+
+**How is this different from `claude agents`?** Agent view lists your conversations inside one terminal. Clauding arranges the live terminal windows themselves on your screen, tells you which one needs you, and gets them all out of the way with one key. They work fine together.
+
+**Will it grab the terminal I opened for a build?** No. Only windows running Claude (or opened from Clauding) are tiled. If you start `claude` in a terminal of your own, that window joins.
+
+**How do I get everything out of the way?** The – button at the right of the top bar, `Ctrl+Win+Alt+H`, or click the Clauding button on the taskbar. The same again brings them back.
 
 **Single display, no macro pad?** Both are fine. The display and macro pad options only appear when one is connected.
 

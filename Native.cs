@@ -80,6 +80,7 @@ static partial class N
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     public static void TusBas(Keys k) { keybd_event((byte)k, 0, 0, UIntPtr.Zero); keybd_event((byte)k, 0, 2 /*KEYUP*/, UIntPtr.Zero); }
+    public static void TusIn(Keys k, bool birak) => keybd_event((byte)k, 0, birak ? 2u : 0u, UIntPtr.Zero);
 
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
     [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }

@@ -14,7 +14,8 @@ let durum = {
   dil: "auto", kabuk: "powershell", terminal: "wt", klasorler: [{ yol: "%USERPROFILE%\\Projects", ad: "Projects" }], varsayilan: 0, klasorSor: false,
   dizilim: "auto", gelismis: false, minGenislik: 1100, satirMaks: 2, anaOran: 0.6, bosluk: 18, dikeyDizilim: "rows",
   tasma: 8, ikinciEkran: true, tema: "charcoal", vurgu: "#ff6a38", efekt: true, animasyonMs: 240, guncelle: true,
-  makroKlavye: false, kapanisMetni: "", odakModu: true, rehberBekleme: 700,
+  makroKlavye: false, kapanisMetni: "", cikis: "sor", odakModu: true, rehberBekleme: 700,
+  bildirim: "izin", kota: false, tumTerminaller: false,
 };
 let algi = {
   claude: "C:\\Users\\you\\.local\\bin\\claude.exe", wt: true, webview2: "142.0", makro: false, kanca: false, baslangic: false,
@@ -38,6 +39,7 @@ const S = {
     wv: "WebView2 Runtime", wvS: "draws the overlay", rec: "Recommended", notInstalled: "not installed",
     termT: "Where should Claude run?", termD: "Pick the shell new Claude windows start in.",
     host: "Opens in", hostWT: "Windows Terminal", hostCon: "Classic console", focusMode: "Windows Terminal focus mode (no tab bar)",
+    allWt: "Manage every Windows Terminal window", allWtS: "Off = only windows running Claude (or opened from Clauding). A terminal you open for something else is left alone.",
     sh: { pwsh: "PowerShell 7", powershell: "Windows PowerShell", cmd: "Command Prompt", gitbash: "Git Bash", wsl: "WSL" },
     wslNote: "WSL runs Claude inside Linux; status hooks are not available there yet.",
     folderT: "Your project folders", folderD: "Add every folder you work in. The starred one opens by default; add its number to pick another.",
@@ -71,6 +73,9 @@ const S = {
     genelT: "General", genelD: "Language, startup and how Close behaves.",
     closeLine: "Closing line", closeLineS: "If set, Close first types this into Claude (e.g. a save-memory prompt) and closes after Claude answers. Empty = close right away.",
     holdT: "Hold the modifiers to see shortcuts", holdOff: "Off",
+    quitT: "When Clauding quits, open terminals", quitS: "Leave = they stay open as normal windows, title bar and taskbar button back", quitAsk: "Ask", quitClose: "Close", quitLeave: "Leave",
+    notifT: "Windows notification", notifS: "When a Claude needs you while you are in another app. Click it to jump there.", notifAsk: "Needs answer", notifAll: "Also finished", notifOff: "Off",
+    quotaT: "Usage in the top bar", quotaS: "5-hour and weekly limits, like /usage. Reads the Claude Code login on this PC and asks api.anthropic.com; nothing else is sent or stored.",
     oneBtn: "One taskbar button", oneBtnS: "Your tiled Claudes share one Clauding button instead of one each",
     news: "What's new", known: "Known issue",
     aboutT: "Clauding", aboutD: "A tiling window manager for Claude Code on Windows. Open source.",
@@ -87,6 +92,7 @@ const S = {
     wv: "WebView2", wvS: "kaplamayı çizer", rec: "Önerilen", notInstalled: "kurulu değil",
     termT: "Claude nerede çalışsın?", termD: "Yeni Claude pencerelerinin açılacağı kabuğu seç.",
     host: "Açıldığı yer", hostWT: "Windows Terminal", hostCon: "Klasik konsol", focusMode: "Windows Terminal odak modu (sekme çubuğu yok)",
+    allWt: "Bütün Windows Terminal pencerelerini yönet", allWtS: "Kapalı = yalnız Claude çalışan (ya da Clauding'den açılan) pencereler. Başka iş için açtığın terminale dokunulmaz.",
     sh: { pwsh: "PowerShell 7", powershell: "Windows PowerShell", cmd: "Komut İstemi", gitbash: "Git Bash", wsl: "WSL" },
     wslNote: "WSL'de Claude Linux içinde çalışır; durum hook'ları orada henüz yok.",
     folderT: "Proje klasörlerin", folderD: "Çalıştığın bütün klasörleri ekle. Yıldızlı olan varsayılan açılır; başka biri için numarasına bas.",
@@ -120,6 +126,9 @@ const S = {
     genelT: "Genel", genelD: "Dil, açılış ve Kapat'ın davranışı.",
     closeLine: "Kapanış satırı", closeLineS: "Doluysa Kapat önce bunu Claude'a yazar (ör. hafızayı kaydet), Claude cevap verince kapatır. Boş = hemen kapatır.",
     holdT: "Kısayolları görmek için basılı tutma", holdOff: "Kapalı",
+    quitT: "Clauding kapanınca açık terminaller", quitS: "Bırak = açık kalırlar, başlık çubuğu ve görev çubuğu düğmesiyle normal pencere olurlar", quitAsk: "Sor", quitClose: "Kapat", quitLeave: "Bırak",
+    notifT: "Windows bildirimi", notifS: "Başka bir uygulamadayken bir Claude seni beklerse. Tıklayınca oraya gider.", notifAsk: "Cevap bekleyince", notifAll: "Bitince de", notifOff: "Kapalı",
+    quotaT: "Üst şeritte kullanım", quotaS: "5 saatlik ve haftalık limit, /usage gibi. Bu bilgisayardaki Claude Code girişini okuyup api.anthropic.com'a sorar; başka bir yere bir şey gönderilmez, saklanmaz.",
     oneBtn: "Tek görev çubuğu düğmesi", oneBtnS: "Dizili Claude'lar tek tek değil, tek bir Clauding düğmesinde görünür",
     news: "Yenilikler", known: "Bilinen sorun",
     aboutT: "Clauding", aboutD: "Windows'ta Claude Code için tiling pencere yöneticisi. Açık kaynak.",
@@ -135,7 +144,7 @@ const f = (s, ...a) => { a.forEach((v, i) => (s = s.replace("{" + i + "}", v)));
 function plan(n, W, H, o) {
   if (n <= 0) return { sutunlu: false, ik: [] };
   const dikeyAlan = H > W * 0.9;
-  const ad = dikeyAlan ? (o.gelismis ? o.dikeyDizilim : "rows") : o.dizilim;
+  const ad = dikeyAlan ? o.dikeyDizilim : o.dizilim;
   if (n === 1) return { sutunlu: false, ik: [1] };
   const dagit = (n, p) => Array.from({ length: p }, (_, i) => Math.floor(n / p) + (i < n % p ? 1 : 0));
   let s;
@@ -267,6 +276,11 @@ const kartlar = [
         <div class="anahtar-satir"><span class="metin">${t().oneBtn}<small>${t().oneBtnS}</small></span><button class="anahtar" id="tekDugme"></button></div>
         <div class="anahtar-satir"><span class="metin">${t().holdT}</span>
           <div class="segment" id="tut"><button data-v="0">${t().holdOff}</button><button data-v="500">0.5 s</button><button data-v="700">0.7 s</button><button data-v="1200">1.2 s</button></div></div>
+        <div class="anahtar-satir"><span class="metin">${t().notifT}<small>${t().notifS}</small></span>
+          <div class="segment" id="bildirim"><button data-v="izin">${t().notifAsk}</button><button data-v="hepsi">${t().notifAll}</button><button data-v="kapali">${t().notifOff}</button></div></div>
+        <div class="anahtar-satir"><span class="metin">${t().quotaT}<small>${t().quotaS}</small></span><button class="anahtar" id="kota"></button></div>
+        <div class="anahtar-satir"><span class="metin">${t().quitT}<small>${t().quitS}</small></span>
+          <div class="segment" id="cikis"><button data-v="sor">${t().quitAsk}</button><button data-v="kapat">${t().quitClose}</button><button data-v="birak">${t().quitLeave}</button></div></div>
         <div class="anahtar-satir" style="display:block"><span class="metin">${t().closeLine}<small>${t().closeLineS}</small></span>
           <input class="metin-alan" id="kapanis" style="margin-top:8px" spellcheck="false" value="${(durum.kapanisMetni || "").replace(/"/g, "&quot;")}"></div>
       </div>`,
@@ -275,6 +289,9 @@ const kartlar = [
       anahtar(el, "#bas", algi.baslangic, (v) => gonder({ t: "baslangic", acik: v }));
       anahtar(el, "#tekDugme", durum.tekGorevDugmesi !== false, (v) => ayarla({ tekGorevDugmesi: v }));
       segment(el, "#tut", String(durum.rehberBekleme), (v) => ayarla({ rehberBekleme: +v }));
+      segment(el, "#cikis", durum.cikis || "sor", (v) => ayarla({ cikis: v }));
+      segment(el, "#bildirim", durum.bildirim || "izin", (v) => ayarla({ bildirim: v }));
+      anahtar(el, "#kota", durum.kota, (v) => ayarla({ kota: v }));
       let z = 0;
       $("#kapanis", el).addEventListener("input", (e) => { clearTimeout(z); z = setTimeout(() => ayarla({ kapanisMetni: e.target.value }), 400); });
     },
@@ -319,7 +336,8 @@ const kartlar = [
               <span><span class="ad">${t().sh[k.id] || k.ad}</span><br><span class="alt-yazi">${!k.var ? t().notInstalled : k.id === "pwsh" ? t().rec : k.id}</span></span>
             </button>`).join("")}
         </div>
-        ${MOD === "ayarlar" ? `<div class="anahtar-satir"><span class="metin">${t().focusMode}</span><button class="anahtar" id="odak"></button></div>` : ""}
+        ${MOD === "ayarlar" ? `<div class="anahtar-satir"><span class="metin">${t().focusMode}</span><button class="anahtar" id="odak"></button></div>
+        <div class="anahtar-satir"><span class="metin">${t().allWt}<small>${t().allWtS}</small></span><button class="anahtar" id="tumWt"></button></div>` : ""}
         <p class="not" id="wslNot" ${durum.kabuk === "wsl" ? "" : "hidden"}><span>${t().wslNote}</span></p>
       </div>`;
     },
@@ -336,6 +354,7 @@ const kartlar = [
       secim(el, "#kabuklar", durum.kabuk, (v) => { ayarla({ kabuk: v }); komut(); }, ".secenek");
       segment(el, "#ana", durum.terminal, (v) => { ayarla({ terminal: v }); komut(); });
       anahtar(el, "#odak", durum.odakModu, (v) => ayarla({ odakModu: v }));
+      anahtar(el, "#tumWt", durum.tumTerminaller, (v) => ayarla({ tumTerminaller: v }));
       komut();
     },
   },

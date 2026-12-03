@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -16,6 +16,9 @@ sealed class Sahne : Form
     bool hazir;
     string? bekleyenDurum;
     public bool Ikinci { get; }
+    /// <summary>Extra top-bar height (px) when the bar needs a second row on a narrow screen; the page asks for it.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public int UstEk { get; set; }
     public event Action<JsonElement>? Mesaj;
     public event Action? Tiklandi;
 

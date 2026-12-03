@@ -1,6 +1,40 @@
 {
   "versions": [
     {
+      "version": "0.1.3",
+      "date": "2026-12-03",
+      "en": [
+        "Clauding now only takes terminal windows that run Claude (or that it opened). A Windows Terminal you open for a build or ssh is left alone; start claude in it and it joins. Settings → Terminal has a switch for the old \"every Windows Terminal window\" behaviour.",
+        "A – button at the right of the top bar hides every Claude (Ctrl+Win+Alt+H and the taskbar button do the same).",
+        "Crash guard: if Clauding is killed or crashes, your terminals get their taskbar buttons back.",
+        "Reopen last conversations: after a restart Clauding offers to bring back the conversations that were open (claude --resume), from a balloon or the tray menu.",
+        "Windows notification when a Claude needs your answer while you are in another app; click it to jump there. Settings → General (needs answer / also finished / off).",
+        "Optional usage meter in the top bar: 5-hour and weekly limits as green-to-red bars with their reset time (off by default, Settings → General).",
+        "Narrow screens (a portrait monitor): the top bar gets a second row for the counts and the usage meter instead of cutting them off; the panel button no longer shows up when there is no panel.",
+        "The layout buttons now work on a portrait screen too: a portrait area keeps its own layout (rows by default), separate from the landscape one.",
+        "Layout is put back after the PC wakes up or is unlocked.",
+        "Updates are checked every 12 hours and after waking up, not only at start; each version is announced once.",
+        "Optional custom panel: a local HTML page that unfolds from the middle of the top bar (setting OzelPanel).",
+        "Quit asks what to do with open terminals: leave them as normal windows (title bar and taskbar button back) or close them.",
+        "Much lighter on the GPU: looping animations are capped at 60 fps (the drifting light at 5 fps) instead of the display's refresh rate. On a 240 Hz screen the scene went from about 20 % to 3 % GPU."
+      ],
+      "tr": [
+        "Clauding artık yalnız Claude çalışan (ya da kendi açtığı) terminal pencerelerini alıyor. Derleme ya da ssh için açtığın Windows Terminal'e dokunmuyor; içinde claude başlatırsan katılıyor. Eski \"bütün Windows Terminal pencereleri\" davranışı Ayarlar → Terminal'de bir anahtar.",
+        "Üst şeridin sağında – düğmesi bütün Claude'ları gizler (Ctrl+Win+Alt+H ve görev çubuğu düğmesi de aynısını yapar).",
+        "Çökme koruması: Clauding kapanırsa ya da çökerse terminallerin görev çubuğu düğmeleri geri gelir.",
+        "Son konuşmaları yeniden aç: yeniden başlattıktan sonra Clauding açık olan konuşmaları geri getirmeyi önerir (claude --resume); balondan ya da tepsi menüsünden.",
+        "Başka bir uygulamadayken bir Claude cevabını beklerse Windows bildirimi; tıklayınca oraya gider. Ayarlar → Genel (cevap bekleyince / bitince de / kapalı).",
+        "İsteğe bağlı kullanım göstergesi üst şeritte: 5 saatlik ve haftalık limit, yeşilden kırmızıya giden çubuklar ve yenilenme saatiyle (varsayılan kapalı, Ayarlar → Genel).",
+        "Dar ekranlarda (dikey monitör) üst şerit sayaçları ve kullanım göstergesini kesmek yerine ikinci bir satıra alır; panel yokken panel düğmesi artık görünmez.",
+        "Dizilim düğmeleri artık dikey ekranda da çalışıyor: dikey alanın yataydan ayrı kendi dizilimi var (varsayılan satırlar).",
+        "Bilgisayar uykudan uyanınca ya da kilidi açılınca düzen geri kurulur.",
+        "Güncellemeler yalnız açılışta değil 12 saatte bir ve uyanınca denetlenir; her sürüm bir kez duyurulur.",
+        "İsteğe bağlı özel panel: üst şeridin ortasından açılan yerel bir HTML sayfası (OzelPanel ayarı).",
+        "Çıkışta açık terminallere ne olacağı sorulur: normal pencere olarak bırak (başlık çubuğu ve görev çubuğu düğmesi geri gelir) ya da kapat.",
+        "GPU'yu çok daha az yoruyor: döngüdeki animasyonlar ekranın tazeleme hızı yerine 60 fps'te (süzülen ışık 5 fps) çalışıyor. 240 Hz ekranda sahne yaklaşık %20'den %3 GPU'ya indi."
+      ]
+    },
+    {
       "version": "0.1.2",
       "date": "2026-11-11",
       "en": [

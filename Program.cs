@@ -34,6 +34,14 @@ static class Program
             }
             return Sinyal(args[1]);
         }
+        if (args.Length >= 1 && args[0] == "--quit")
+        {
+            // same as Quit in the tray (asks or follows the "open terminals on quit" setting)
+            var q = N.FindWindowEx(N.HWND_MESSAGE, IntPtr.Zero, null, MesajPencereAdi);
+            if (q != IntPtr.Zero) Gonder(q, "cikis|0");
+            return 0;
+        }
+        if (args.Length >= 2 && args[0] == "--watchdog") return Bekci.Calistir(args[1]);
         if (args.Length >= 1 && args[0] == "--diagnose") return Teshis(args.Length > 1 ? args[1] : null);
         if (args.Length >= 1 && args[0] == "--self-test") return OzTest.Calistir(args.Length > 1 ? args[1] : null);
 
@@ -82,14 +90,24 @@ static class Program
     /// <summary>Called by the Claude Code hooks: finds the window this Claude runs in and tells the tray app.</summary>
     static int Sinyal(string durum)
     {
-        StdinBosalt();
+        var girdi = StdinOku();
         try
         {
             durum = durum switch { "waiting" => "izin", "done" => "bitti", "clear" => "temizle", _ => durum };
             var msj = N.FindWindowEx(N.HWND_MESSAGE, IntPtr.Zero, null, MesajPencereAdi);
             if (msj == IntPtr.Zero) return 0; // tray app not running
             var pencere = TerminalBul(out _);
-            Gonder(msj, $"{durum}|{pencere.ToInt64()}");
+            // session id + folder let Clauding reopen this conversation after a restart (claude --resume <id>)
+            string sid = "", cwd = "";
+            try
+            {
+                using var j = System.Text.Json.JsonDocument.Parse(girdi.Trim().TrimStart('﻿'));
+                sid = j.RootElement.TryGetProperty("session_id", out var s) ? s.GetString() ?? "" : "";
+                cwd = j.RootElement.TryGetProperty("cwd", out var c) ? c.GetString() ?? "" : "";
+            }
+            catch (Exception e) { if (Environment.GetEnvironmentVariable("CLAUDING_SIGLOG") == "1") Kayit.Yaz("signal input: " + e.Message + " | " + girdi[..Math.Min(40, girdi.Length)]); }
+            Gonder(msj, $"{durum}|{pencere.ToInt64()}|{sid.Replace("|", "")}|{cwd.Replace("|", "")}");
+            if (Environment.GetEnvironmentVariable("CLAUDING_SIGLOG") == "1") Kayit.Yaz($"signal {durum}: {girdi.Length} chars in, session '{sid}', window {pencere}");
         }
         catch { /* a hook must never fail */ }
         return 0;
@@ -108,16 +126,16 @@ static class Program
         finally { Marshal.FreeHGlobal(p); }
     }
 
-    /// <summary>Claude Code pipes JSON to hooks; read it so the writer never sees a broken pipe.</summary>
-    static void StdinBosalt()
+    /// <summary>Claude Code pipes JSON to hooks; read it (so the writer never sees a broken pipe) and keep it.</summary>
+    static string StdinOku()
     {
         try
         {
-            if (!Console.IsInputRedirected) return;
+            if (!Console.IsInputRedirected) return "";
             var t = Task.Run(() => Console.In.ReadToEnd());
-            t.Wait(400);
+            return t.Wait(400) ? t.Result : "";
         }
-        catch { }
+        catch { return ""; }
     }
 
     /// <summary>

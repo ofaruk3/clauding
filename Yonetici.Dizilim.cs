@@ -15,8 +15,11 @@ record Plan(bool Sutunlu, int[] Ikincil, string Ad)
 
 sealed partial class Yonetici
 {
-    Rectangle IcAlan(Rectangle alan) =>
-        new(alan.X + ayar.Kenar, alan.Y + ayar.UstBar, alan.Width - 2 * ayar.Kenar, alan.Height - ayar.UstBar - ayar.Kenar);
+    Rectangle IcAlan(Rectangle alan, Sahne s)
+    {
+        int ust = ayar.UstBar + s.UstEk;
+        return new(alan.X + ayar.Kenar, alan.Y + ust, alan.Width - 2 * ayar.Kenar, alan.Height - ust - ayar.Kenar);
+    }
 
     /// <summary>Which shape n windows take in this (inner) area.</summary>
     Plan PlanYap(Rectangle ic, int n) => PlanHesapla(ic.Width, ic.Height, n, ayar.Dizilim, ayar.Gelismis, ayar.DikeyDizilim, ayar.MinGenislik, ayar.SatirMaks, ayar.Bosluk);
@@ -25,7 +28,8 @@ sealed partial class Yonetici
     {
         if (n <= 0) return new Plan(false, Array.Empty<int>(), dizilim);
         bool dikeyAlan = H > W * 0.9;
-        var ad = dikeyAlan ? (gelismis ? dikeyDizilim : "rows") : dizilim;
+        // a portrait area keeps its own choice (default rows), so a portrait monitor and a landscape one can differ
+        var ad = dikeyAlan ? dikeyDizilim : dizilim;
         if (n == 1) return new Plan(false, new[] { 1 }, ad);
 
         static int[] Dagit(int n, int parca) // n windows over `parca` slots, earlier slots take the extra
@@ -93,7 +97,7 @@ sealed partial class Yonetici
         var sonuc = new List<Karo>();
         if (p.Toplam <= 0) return sonuc;
         int g = ayar.Bosluk, hb = ayar.Baslik;
-        var ic = IcAlan(alan);
+        var ic = IcAlan(alan, s);
         var birW = Oranlar(d?.Satir, p.Birincil);
         var birincil = p.Sutunlu ? Bol(ic.X, ic.Width, g, birW) : Bol(ic.Y, ic.Height, g, birW);
         for (int i = 0; i < p.Birincil; i++)
@@ -158,10 +162,20 @@ sealed partial class Yonetici
     void DizilimAyarla(string ad)
     {
         if (!DizilimSirasi.Contains(ad)) return;
-        ayar.Dizilim = ad;
+        if (AnaDikey()) ayar.DikeyDizilim = ad; else ayar.Dizilim = ad;
         ayar.Kaydet();
         Diz(true);
     }
 
-    void SonrakiDizilim() => DizilimAyarla(DizilimSirasi[(Array.IndexOf(DizilimSirasi, ayar.Dizilim) + 1) % DizilimSirasi.Length]);
+    void SonrakiDizilim() => DizilimAyarla(DizilimSirasi[(Array.IndexOf(DizilimSirasi, EtkinDizilim()) + 1) % DizilimSirasi.Length]);
+
+    /// <summary>Is the main scene's tile area portrait? Then the layout buttons act on the portrait choice.</summary>
+    bool AnaDikey()
+    {
+        var ic = IcAlan(CalismaAlani(), sahneAna);
+        return ic.Height > ic.Width * 0.9;
+    }
+
+    /// <summary>The layout the main scene actually uses right now (what the top bar should highlight).</summary>
+    string EtkinDizilim() => AnaDikey() ? ayar.DikeyDizilim : ayar.Dizilim;
 }
