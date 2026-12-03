@@ -54,6 +54,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # checksums of what was built here, so people can check what they downloaded
-          $sha = Get-ChildItem releases -File | Where-Object { $_.Name -match '\.(exe|nupkg|zip)$' } | ForEach-Object { "| ``$($_.Name)`` | ``$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)`` |" }
+          $sha = Get-ChildItem releases -File | Where-Object { $_.Name -match '\.(exe|nupkg|zip)$' -and ($_.Name -notmatch '\.nupkg$' -or $_.Name -like "*-${{ env.VERSION }}-*") } | ForEach-Object { "| ``$($_.Name)`` | ``$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)`` |" }
           Add-Content -Path notes.md -Encoding utf8 -Value ("`n`n**SHA-256** (built by this workflow from tag v${{ env.VERSION }})`n`n| File | SHA-256 |`n|---|---|`n" + ($sha -join "`n"))
           gh release edit "v${{ env.VERSION }}" --repo "${{ github.repository }}" --notes-file notes.md
