@@ -16,11 +16,12 @@ let durum = {
   tasma: 8, ikinciEkran: true, tema: "charcoal", vurgu: "#ff6a38", efekt: true, animasyonMs: 240, guncelle: true,
   makroKlavye: false, kapanisMetni: "", cikis: "sor", odakModu: true, rehberBekleme: 700,
   bildirim: "izin", kota: false, tumTerminaller: false,
+  bildirimPaneli: true, bildirimEkran: "", bildirimKenar: "sag", bildirimOtoAc: true, bildirimOtoKapat: 12, bildirimDisariTik: true, bildirimTutamac: "hep",
 };
 let algi = {
   claude: "C:\\Users\\you\\.local\\bin\\claude.exe", wt: true, webview2: "142.0", makro: false, kanca: false, baslangic: false,
   kabuklar: [{ id: "pwsh", ad: "PowerShell 7", var: true }, { id: "powershell", ad: "Windows PowerShell", var: true }, { id: "cmd", ad: "Command Prompt", var: true }, { id: "gitbash", ad: "Git Bash", var: true }, { id: "wsl", ad: "WSL", var: false }],
-  ekranlar: [{ w: 3840, h: 2160, ana: true }, { w: 1080, h: 1920, ana: false }], surum: "0.1.0", kurulu: false,
+  ekranlar: [{ w: 3840, h: 2160, x: 0, y: 0, ana: true, ad: "\\\\.\\DISPLAY1" }, { w: 1080, h: 1920, x: 3840, y: -300, ana: false, ad: "\\\\.\\DISPLAY2" }], surum: "0.1.0", kurulu: false,
 };
 let kisayol = { yeni: "Ctrl+Win+Alt+N" };
 let dil = "en";
@@ -69,7 +70,13 @@ const S = {
     login: "Start with Windows", upd: "Check for updates", updS: "From GitHub Releases, installs on next launch",
     sum: { shell: "Shell", folder: "Folder", keys: "Shortcut", layout: "Layout" }, rules: "rules",
     ver: "Clauding {0} · by ofc.works",
-    nav: { genel: "General", terminal: "Terminal", folder: "Folders", hooks: "Status hooks", keys: "Shortcuts", layout: "Layout", screens: "Displays", look: "Appearance", about: "About" },
+    nav: { genel: "General", terminal: "Terminal", folder: "Folders", hooks: "Status hooks", keys: "Shortcuts", layout: "Layout", screens: "Displays", notify: "Notification panel", look: "Appearance", about: "About" },
+    ntT: "Notification panel", ntD: "What Claude wants to show you (pictures, a video, a link, a file) and the jobs it runs, on the edge of a display. Pick the display by clicking it.",
+    ntOn: "Show the panel", ntEdge: "Edge", ntLeft: "Left", ntRight: "Right",
+    ntAuto: "Open by itself for “look at this” cards", ntAutoS: "Quiet cards only count on the handle. Never over a game or a full-screen video.",
+    ntClose: "Close if you never move to it", ntStay: "Stays", ntOut: "Close when you click elsewhere",
+    ntHandle: "Handle on the edge", ntHandleS: "The slim tab you click to open it", ntAlways: "Always", ntNeeded: "Only when something is on it",
+    ntTry: "Try it", ntClear: "Clear cards", ntInbox: "Open inbox folder", ntPath: "Claudes drop cards into", ntMain: "main",
     genelT: "General", genelD: "Language, startup and how Close behaves.",
     closeLine: "Closing line", closeLineS: "If set, Close first types this into Claude (e.g. a save-memory prompt) and closes after Claude answers. Empty = close right away.",
     holdT: "Hold the modifiers to see shortcuts", holdOff: "Off",
@@ -122,7 +129,13 @@ const S = {
     login: "Windows ile başlat", upd: "Güncellemeleri denetle", updS: "GitHub Releases'tan, sonraki açılışta kurulur",
     sum: { shell: "Kabuk", folder: "Klasör", keys: "Kısayol", layout: "Dizilim" }, rules: "kurallar",
     ver: "Clauding {0} · ofc.works",
-    nav: { genel: "Genel", terminal: "Terminal", folder: "Klasörler", hooks: "Durum hook'ları", keys: "Kısayollar", layout: "Dizilim", screens: "Ekranlar", look: "Görünüm", about: "Hakkında" },
+    nav: { genel: "Genel", terminal: "Terminal", folder: "Klasörler", hooks: "Durum hook'ları", keys: "Kısayollar", layout: "Dizilim", screens: "Ekranlar", notify: "Bildirim paneli", look: "Görünüm", about: "Hakkında" },
+    ntT: "Bildirim paneli", ntD: "Claude'un sana göstermek istedikleri (görsel, video, link, dosya) ve yürüttüğü işler, bir ekranın kenarında. Ekranı üstüne tıklayarak seç.",
+    ntOn: "Paneli göster", ntEdge: "Kenar", ntLeft: "Sol", ntRight: "Sağ",
+    ntAuto: "“Bakman lazım” kartlarında kendiliğinden açılsın", ntAutoS: "Sessiz kartlar sadece tutamaçtaki sayacı artırır. Oyun ya da tam ekran video önündeyken açılmaz.",
+    ntClose: "Hiç bakmazsan kapansın", ntStay: "Kalsın", ntOut: "Başka yere tıklayınca kapansın",
+    ntHandle: "Kenardaki tutamaç", ntHandleS: "Açmak için tıkladığın ince sekme", ntAlways: "Hep", ntNeeded: "Üstünde bir şey varken",
+    ntTry: "Dene", ntClear: "Kartları temizle", ntInbox: "Gelen kutusunu aç", ntPath: "Claude'lar kartları şuraya bırakır", ntMain: "ana",
     genelT: "Genel", genelD: "Dil, açılış ve Kapat'ın davranışı.",
     closeLine: "Kapanış satırı", closeLineS: "Doluysa Kapat önce bunu Claude'a yazar (ör. hafızayı kaydet), Claude cevap verince kapatır. Boş = hemen kapatır.",
     holdT: "Kısayolları görmek için basılı tutma", holdOff: "Kapalı",
@@ -557,6 +570,58 @@ const kartlar = [
       sayiBagla(el, ciz);
       ciz();
       return setInterval(() => { n = n >= durum.tasma + 3 ? 2 : n + 1; ciz(); }, 900);
+    },
+  },
+  {
+    id: "notify", nav: "notify", sadece: "ayarlar",
+    ciz: () => {
+      const ek = algi.ekranlar.length ? algi.ekranlar : [{ w: 1920, h: 1080, x: 0, y: 0, ana: true, ad: "" }];
+      const x0 = Math.min(...ek.map((e) => e.x || 0)), y0 = Math.min(...ek.map((e) => e.y || 0));
+      const W = Math.max(...ek.map((e) => (e.x || 0) + e.w)) - x0, H = Math.max(...ek.map((e) => (e.y || 0) + e.h)) - y0;
+      const k = Math.min(500 / W, 170 / H), ox = (560 - W * k) / 2, oy = (226 - H * k) / 2 - 4;
+      const kac = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      return `
+      <div class="gorsel"><div class="pano-ekranlar">${ek.map((e, i) => `
+        <button class="pano-ekran" data-v="${kac(e.ana ? "" : e.ad || "")}" data-ad="${kac(e.ad || "")}" style="left:${ox + ((e.x || 0) - x0) * k + 3}px;top:${oy + ((e.y || 0) - y0) * k + 3}px;width:${e.w * k - 6}px;height:${e.h * k - 6}px">
+          <i class="serit"><b></b><b></b><b></b></i><span>${i + 1}${e.ana ? " · " + t().ntMain : ""}<small>${e.w} × ${e.h}</small></span></button>`).join("")}</div></div>
+      <div class="icerik" style="gap:4px">
+        <h2>${t().ntT}</h2>
+        <p class="aciklama" style="margin-bottom:6px">${t().ntD}</p>
+        <div class="anahtar-satir" style="border-top:0"><span class="metin">${t().ntOn}</span><button class="anahtar" id="ntOn"></button></div>
+        <div class="anahtar-satir"><span class="metin">${t().ntEdge}</span><div class="segment" id="ntKenar"><button data-v="sol">${t().ntLeft}</button><button data-v="sag">${t().ntRight}</button></div></div>
+        <div class="anahtar-satir"><span class="metin">${t().ntAuto}<small>${t().ntAutoS}</small></span><button class="anahtar" id="ntOto"></button></div>
+        <div class="anahtar-satir"><span class="metin">${t().ntClose}</span><div class="segment" id="ntSure"><button data-v="8">8 s</button><button data-v="12">12 s</button><button data-v="20">20 s</button><button data-v="0">${t().ntStay}</button></div></div>
+        <div class="anahtar-satir"><span class="metin">${t().ntOut}</span><button class="anahtar" id="ntDisari"></button></div>
+        <div class="anahtar-satir"><span class="metin">${t().ntHandle}<small>${t().ntHandleS}</small></span><div class="segment" id="ntTutamac"><button data-v="hep">${t().ntAlways}</button><button data-v="gerekince">${t().ntNeeded}</button></div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px">
+          <button class="kucuk-dugme" id="ntDene">${t().ntTry}</button>
+          <button class="kucuk-dugme" id="ntTemizle">${t().ntClear}</button>
+          <button class="kucuk-dugme" id="ntKlasor">${t().ntInbox}</button>
+        </div>
+        <p class="not" style="margin-top:8px"><span>${t().ntPath} <b>${kac(algi.bildirimKlasoru || "%APPDATA%\\Clauding\\notify\\inbox")}</b></span></p>
+      </div>`;
+    },
+    bagla(el) {
+      const gorsel = $(".pano-ekranlar", el);
+      const isaretle = () => {
+        // the chosen display; empty or unplugged = the main one
+        const sec = durum.bildirimEkran || "", hepsi = [...el.querySelectorAll(".pano-ekran")];
+        const hedef = hepsi.find((b) => sec && b.dataset.ad === sec) || hepsi.find((b) => b.dataset.v === "") || hepsi[0];
+        hepsi.forEach((b) => b.classList.toggle("secili", b === hedef));
+        gorsel.classList.toggle("sol", durum.bildirimKenar === "sol");
+        gorsel.classList.toggle("kapali", durum.bildirimPaneli === false);
+      };
+      gorsel.addEventListener("click", (e) => { const b = e.target.closest(".pano-ekran"); if (!b) return; ayarla({ bildirimEkran: b.dataset.v === "" ? "" : b.dataset.ad }); isaretle(); });
+      anahtar(el, "#ntOn", durum.bildirimPaneli !== false, (v) => { ayarla({ bildirimPaneli: v }); isaretle(); });
+      segment(el, "#ntKenar", durum.bildirimKenar === "sol" ? "sol" : "sag", (v) => { ayarla({ bildirimKenar: v }); isaretle(); });
+      anahtar(el, "#ntOto", durum.bildirimOtoAc !== false, (v) => ayarla({ bildirimOtoAc: v }));
+      segment(el, "#ntSure", String(durum.bildirimOtoKapat ?? 12), (v) => ayarla({ bildirimOtoKapat: +v }));
+      anahtar(el, "#ntDisari", durum.bildirimDisariTik !== false, (v) => ayarla({ bildirimDisariTik: v }));
+      segment(el, "#ntTutamac", durum.bildirimTutamac === "gerekince" ? "gerekince" : "hep", (v) => ayarla({ bildirimTutamac: v }));
+      $("#ntDene", el).onclick = () => { if (durum.bildirimPaneli === false) { durum.bildirimPaneli = true; $("#ntOn", el).classList.add("acik"); isaretle(); } gonder({ t: "bildirimDene" }); };
+      $("#ntTemizle", el).onclick = () => gonder({ t: "bildirimTemizle" });
+      $("#ntKlasor", el).onclick = () => gonder({ t: "klasorAc", ne: "bildirim" });
+      isaretle();
     },
   },
   {

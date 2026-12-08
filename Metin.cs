@@ -17,6 +17,7 @@ static class Metin
         ["baslangic"] = ("Start with Windows", "Windows ile başlat"),
         ["kisayollar"] = ("Shortcuts…", "Kısayollar…"),
         ["ozelPanel"] = ("Panel", "Panel"),
+        ["bildirimPaneli"] = ("Notification panel", "Bildirim paneli"),
         ["ayarlar"] = ("Settings…", "Ayarlar…"),
         ["guncelle"] = ("Check for updates", "Güncellemeleri denetle"),
         ["guncelVar"] = ("Update {0} ready, restart to install", "{0} güncellemesi hazır, kurmak için yeniden başlat"),

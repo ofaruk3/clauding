@@ -217,13 +217,17 @@ sealed partial class Yonetici
                 tema = ayar.Tema, vurgu = ayar.Vurgu, efekt = ayar.Efekt, animasyonMs = ayar.AnimasyonMs,
                 guncelle = ayar.GuncellemeDenetle, makroKlavye = ayar.MakroKlavye, kapanisMetni = ayar.KapanisMetni,
                 odakModu = ayar.OdakModu, cikis = ayar.CikistaTerminaller,
+                bildirimPaneli = ayar.BildirimPaneli, bildirimEkran = ayar.BildirimEkran, bildirimKenar = ayar.BildirimKenar,
+                bildirimOtoAc = ayar.BildirimOtoAc, bildirimOtoKapat = ayar.BildirimOtoKapat, bildirimDisariTik = ayar.BildirimDisariTik,
+                bildirimTutamac = ayar.BildirimTutamac,
                 bildirim = ayar.Bildirim, kota = ayar.KotaGoster, tumTerminaller = ayar.TumTerminaller, rehberBekleme = ayar.RehberBekleme, tekGorevDugmesi = ayar.TekGorevDugmesi,
             },
             algilanan = new
             {
                 claude = Terminal.ClaudeYolu(), wt = Terminal.WtYolu() != null, webview2 = Terminal.WebView2Surumu(),
                 kabuklar = kabuklar.Select(k => new { k.id, k.ad, var = k.yol != null }),
-                ekranlar = Screen.AllScreens.Select(s => new { w = s.Bounds.Width, h = s.Bounds.Height, ana = s.Primary }),
+                ekranlar = Screen.AllScreens.Select(s => new { w = s.Bounds.Width, h = s.Bounds.Height, ana = s.Primary, ad = s.DeviceName, x = s.Bounds.X, y = s.Bounds.Y }),
+                bildirimKlasoru = Bildirimler.GelenKutusu,
                 makro = Donanim.MakroKlavyeVar(),
                 kanca = Kancalar.Kurulu(),
                 baslangic = BaslangicKaydi.Acik,
@@ -253,7 +257,7 @@ sealed partial class Yonetici
                 case "guncelle": _ = GuncellemeDenetle(true); break;
                 case "yenidenBaslat": Surum.UygulaVeYenidenBaslat(); break;
                 case "klasorAc":
-                    var neresi = m.GetProperty("ne").GetString() == "kayit" ? Kayit.Klasor : Ayarlar.Klasoru;
+                    var neresi = m.GetProperty("ne").GetString() switch { "kayit" => Kayit.Klasor, "bildirim" => Bildirimler.GelenKutusu, _ => Ayarlar.Klasoru };
                     Directory.CreateDirectory(neresi);
                     Process.Start("explorer.exe", $"\"{neresi}\"");
                     break;
@@ -269,6 +273,8 @@ sealed partial class Yonetici
                     if (ilkClaude) YeniClaude(ayar.VarsayilanKlasor);
                     else tepsi.ShowBalloonTip(5000, "Clauding", Metin.T("calisiyor", Okunur("yeni"), Ayarlar.Mod), ToolTipIcon.Info);
                     break;
+                case "bildirimDene": bildirim?.Dene(); kurulum?.DurumGonder(); break;
+                case "bildirimTemizle": bildirim?.Temizle(); break;
                 case "kapat": kurulum?.Close(); break;
                 case "kucult": if (kurulum != null) kurulum.WindowState = FormWindowState.Minimized; break;
             }
@@ -279,13 +285,20 @@ sealed partial class Yonetici
     /// <summary>Settings change one by one from the page and apply right away.</summary>
     void AyarUygula(JsonElement d)
     {
-        bool diz = false, kisayol = false, menu = false;
+        bool diz = false, kisayol = false, menu = false, pano = false;
         foreach (var p in d.EnumerateObject())
         {
             var v = p.Value;
             switch (p.Name)
             {
-                case "dil": ayar.Dil = v.GetString() ?? "auto"; Metin.Dil = ayar.EtkinDil; menu = true; break;
+                case "dil": ayar.Dil = v.GetString() ?? "auto"; Metin.Dil = ayar.EtkinDil; menu = true; pano = true; break;
+                case "bildirimPaneli": ayar.BildirimPaneli = v.GetBoolean(); pano = true; break;
+                case "bildirimEkran": ayar.BildirimEkran = v.GetString() ?? ""; pano = true; break;
+                case "bildirimKenar": ayar.BildirimKenar = v.GetString() == "sol" ? "sol" : "sag"; pano = true; break;
+                case "bildirimOtoAc": ayar.BildirimOtoAc = v.GetBoolean(); break;
+                case "bildirimOtoKapat": ayar.BildirimOtoKapat = Math.Clamp(v.GetInt32(), 0, 600); break;
+                case "bildirimDisariTik": ayar.BildirimDisariTik = v.GetBoolean(); break;
+                case "bildirimTutamac": ayar.BildirimTutamac = v.GetString() == "gerekince" ? "gerekince" : "hep"; pano = true; break;
                 case "kabuk": ayar.Kabuk = v.GetString() ?? "powershell"; break;
                 case "terminal": ayar.Terminal = v.GetString() ?? "wt"; break;
                 case "odakModu": ayar.OdakModu = v.GetBoolean(); break;
@@ -339,6 +352,7 @@ sealed partial class Yonetici
         ayar.Kaydet();
         if (kisayol && basladi) KisayollariKaydet();
         if (menu) { TepsiMenusunuYenile(); TepsiYazisi(); }
+        if (pano) bildirim?.AyarDegisti();
         if (diz) DizIste(true); else SahneIste();
     }
 }

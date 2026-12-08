@@ -1,6 +1,26 @@
 {
   "versions": [
     {
+      "version": "0.1.4",
+      "date": "2026-12-08",
+      "en": [
+        "Notification panel: a panel on the edge of a display where Claude shows you things instead of leaving a file path or opening a window. Images, videos, links, files and short notes arrive as cards; click a card to open it, swipe it sideways to dismiss it, middle-click it to keep it for later.",
+        "Running jobs (downloads, renders, multi-step work) show as small progress rings with a real percentage or step count; a finished job becomes a star in the day's constellation.",
+        "Cards that need a look open the panel by themselves (never over a full-screen game or video, never stealing focus); quiet ones only count on the handle. While closed, a small handle on the edge shows the running jobs and unread cards; hover it for details, drag it along the edge to move it.",
+        "Anything can feed the panel by dropping a JSON file into %APPDATA%\\Clauding\\notify\\inbox. While the panel runs it touches notify\\alive every 30 seconds, so senders know someone is reading.",
+        "Settings has a Notification panel card: pick the display on a drawing of your monitors, the left or right edge, whether cards open it, when it closes again, and whether the handle is always shown. Try it, clear the cards or open the inbox from there.",
+        "New shortcut Ctrl+Win+Alt+B (and a tray menu item) opens or closes the panel."
+      ],
+      "tr": [
+        "Bildirim paneli: Claude bir dosya yolu bırakmak ya da pencere açmak yerine sana göstermek istediklerini ekranın kenarındaki bir panelde sunuyor. Görsel, video, link, dosya ve kısa notlar kart olarak geliyor; karta tıklayınca açılıyor, yana kaydırınca kalkıyor, orta tuşla basınca sonraya ayrılıyor.",
+        "Süren işler (indirme, render, çok adımlı işler) gerçek yüzde ya da adım sayısıyla küçük halkalar olarak görünüyor; biten iş günün takımyıldızında bir yıldıza dönüşüyor.",
+        "Bakılması gereken kartlar paneli kendiliğinden açıyor (tam ekran oyun ya da video öndeyken açılmıyor, odağı çalmıyor); sessiz olanlar yalnız tutamaçtaki sayacı artırıyor. Kapalıyken kenardaki küçük tutamaç süren işleri ve okunmamış kartları gösteriyor; üstüne gelince ayrıntı çıkıyor, kenar boyunca sürükleyip yerini değiştirebilirsin.",
+        "Panele herhangi bir şey %APPDATA%\\Clauding\\notify\\inbox klasörüne JSON dosyası bırakarak kart gönderebilir. Panel açıkken 30 saniyede bir notify\\alive dosyasını tazeler, gönderenler birinin okuduğunu bilir.",
+        "Ayarlar'da Bildirim paneli kartı: monitörlerinin çiziminden ekranı, sağ ya da sol kenarı, kartların paneli açıp açmayacağını, ne zaman kapanacağını ve tutamacın hep görünüp görünmeyeceğini seç. Buradan deneyebilir, kartları temizleyebilir ya da gelen kutusunu açabilirsin.",
+        "Yeni kısayol Ctrl+Win+Alt+B (ve tepsi menüsünde bir satır) paneli açar ya da kapatır."
+      ]
+    },
+    {
       "version": "0.1.3",
       "date": "2026-12-03",
       "en": [

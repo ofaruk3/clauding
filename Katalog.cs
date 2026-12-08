@@ -65,6 +65,8 @@ static class Katalog
         yield return new("dizilimRows", "dizilim", "Layout: rows", "", "Dizilim: satırlar", "");
 
         yield return new("duraklat", "uygulama", "Pause tiling", "Stops or resumes automatic tiling", "Duraklat", "Otomatik dizmeyi durdurur ya da sürdürür");
+        yield return new("bildirim", "uygulama", "Notification panel", "Opens or closes the panel with what Claude showed you and the running jobs",
+                                                 "Bildirim paneli", "Claude'un gösterdiklerini ve süren işleri tutan paneli açar ya da kapatır");
         yield return new("rehber", "uygulama", "Shortcuts", "Opens the shortcuts panel; press again to close it", "Kısayollar", "Kısayollar panelini açar, tekrar basınca kapatır");
         yield return new("bos", "uygulama", "Nothing", "The key does nothing", "Boş", "Tuş hiçbir şey yapmaz");
     }

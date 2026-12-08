@@ -301,7 +301,7 @@ sealed partial class Yonetici
             ["alanSol23"] = () => AlanAyarla("sol23"), ["alanSag23"] = () => AlanAyarla("sag23"), ["alan"] = AlanDongu, ["ekran"] = EkranDegistir,
             ["dizilim"] = SonrakiDizilim, ["dizilimAuto"] = () => DizilimAyarla("auto"), ["dizilimCols"] = () => DizilimAyarla("cols"),
             ["dizilimMain"] = () => DizilimAyarla("main"), ["dizilimRows"] = () => DizilimAyarla("rows"),
-            ["duraklat"] = Duraklat, ["rehber"] = () => PaneliAc(false),
+            ["duraklat"] = Duraklat, ["rehber"] = () => PaneliAc(false), ["bildirim"] = () => bildirim?.Degistir(),
         };
         for (int i = 1; i <= 9; i++) { int n = i; e["git" + i] = () => Git(n); e["yeni" + i] = () => YeniClaude(n - 1); }
         return e;
@@ -425,6 +425,7 @@ sealed partial class Yonetici
         GeriAcMenusu(m);
         m.Items.Add(new ToolStripSeparator());
         if (OzelPanelVar) m.Items.Add(Metin.T("ozelPanel"), null, (_, _) => OzelPanelDegistir());
+        m.Items.Add(Metin.T("bildirimPaneli") + K("bildirim"), null, (_, _) => bildirim?.Degistir());
         m.Items.Add(Metin.T("kisayollar") + K("rehber"), null, (_, _) => PaneliAc(true));
         m.Items.Add(Metin.T("ayarlar"), null, (_, _) => AyarlariAc());
         baslangicMenu = new ToolStripMenuItem(Metin.T("baslangic"), null, (_, _) => { BaslangicKaydi.Ayarla(!BaslangicKaydi.Acik); baslangicMenu!.Checked = BaslangicKaydi.Acik; }) { Checked = BaslangicKaydi.Acik };

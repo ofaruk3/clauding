@@ -35,6 +35,7 @@ sealed partial class Yonetici : ApplicationContext
     readonly Dictionary<IntPtr, (bool calisiyor, DateTime zaman)> faaliyet = new(); // from the title spinner
     readonly Dictionary<IntPtr, string> basliklar = new();
     readonly Sahne sahneAna, sahneIkinci;
+    Bildirimler? bildirim;
     readonly GorevDugmesi gorevDugmesi = new();
     readonly HashSet<IntPtr> gorevdenGizli = new(); // terminals we took off the taskbar
     bool grupOndeydi, grupKucuk; // a tiled Claude was the last foreground window / the group was minimized from its button
@@ -71,6 +72,7 @@ sealed partial class Yonetici : ApplicationContext
         gorevZ.Tick += (_, _) => { gorevZ.Stop(); GorevSenkron(); };
 
         TepsiKur();
+        try { bildirim = new Bildirimler(ayar, ayar.Kaydet); } catch (Exception e) { Kayit.Yaz("notify panel failed: " + e.Message); }
         if (!ayar.OnboardingBitti) KurulumAc(true);
         else Basla();
     }

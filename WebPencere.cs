@@ -53,6 +53,7 @@ class WebPencere : Form
             c.Settings.IsZoomControlEnabled = false;
             c.Settings.AreBrowserAcceleratorKeysEnabled = false;
             c.SetVirtualHostNameToFolderMapping(host, kok, CoreWebView2HostResourceAccessKind.Allow);
+            WebKur(c);
             c.NewWindowRequested += (_, a) => { a.Handled = true; Ac(a.Uri); };
             c.WebMessageReceived += (_, a) =>
             {
@@ -72,6 +73,9 @@ class WebPencere : Form
         }
         catch (Exception ex) { Kayit.Yaz($"{sayfa} could not open: {ex.Message}"); }
     }
+
+    /// <summary>Extra WebView2 setup before the page loads (more host mappings...).</summary>
+    protected virtual void WebKur(CoreWebView2 c) { }
 
     static void Ac(string? url)
     {

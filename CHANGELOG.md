@@ -4,6 +4,15 @@ The source of truth is [`web/changelog.json`](web/changelog.json) (English + Tur
 Every release needs an entry there first: the self-test fails when the top entry does not match the version being built,
 and the release workflow turns that entry into the GitHub release notes.
 
+## 0.1.4 · 2026-12-08
+
+- Notification panel: a panel on the edge of a display where Claude shows you things instead of leaving a file path or opening a window. Images, videos, links, files and short notes arrive as cards; click a card to open it, swipe it sideways to dismiss it, middle-click it to keep it for later.
+- Running jobs (downloads, renders, multi-step work) show as small progress rings with a real percentage or step count; a finished job becomes a star in the day's constellation.
+- Cards that need a look open the panel by themselves (never over a full-screen game or video, never stealing focus); quiet ones only count on the handle. While closed, a small handle on the edge shows the running jobs and unread cards; hover it for details, drag it along the edge to move it.
+- Anything can feed the panel by dropping a JSON file into %APPDATA%\Clauding\notify\inbox. While the panel runs it touches notify\alive every 30 seconds, so senders know someone is reading.
+- Settings has a Notification panel card: pick the display on a drawing of your monitors, the left or right edge, whether cards open it, when it closes again, and whether the handle is always shown. Try it, clear the cards or open the inbox from there.
+- New shortcut Ctrl+Win+Alt+B (and a tray menu item) opens or closes the panel.
+
 ## 0.1.3 · 2026-12-03
 
 - Clauding now only takes terminal windows that run Claude (or that it opened). A Windows Terminal you open for a build or ssh is left alone; start claude in it and it joins. Settings → Terminal has a switch for the old "every Windows Terminal window" behaviour.

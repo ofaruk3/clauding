@@ -44,6 +44,15 @@ static class Program
         if (args.Length >= 2 && args[0] == "--watchdog") return Bekci.Calistir(args[1]);
         if (args.Length >= 1 && args[0] == "--diagnose") return Teshis(args.Length > 1 ? args[1] : null);
         if (args.Length >= 1 && args[0] == "--self-test") return OzTest.Calistir(args.Length > 1 ? args[1] : null);
+        if (args.Length >= 1 && args[0] == "--notify-panel")
+        {
+            // only the notification panel, next to a running Clauding (no tiling, no single-instance lock): for trying it out
+            Kayit.Kur();
+            WebOrtam.Klasor = "WebView2-panel-test";
+            ApplicationConfiguration.Initialize();
+            Application.Run(new BildirimTesti());
+            return 0;
+        }
 
         using var tek = new Mutex(true, "Clauding_SingleInstance", out bool ilk);
         if (!ilk)

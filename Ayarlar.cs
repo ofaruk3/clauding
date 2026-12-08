@@ -53,6 +53,24 @@ class Ayarlar
     /// <summary>last size the user dragged it to: x, y, w, h (only w and h are used; it always unfolds centered under the top bar)</summary>
     public int[] OzelPanelKonum { get; set; } = Array.Empty<int>();
 
+    // ---------- notification panel ----------
+    /// <summary>cards and job rings Claude sends (notify\inbox), on the edge of a display</summary>
+    public bool BildirimPaneli { get; set; } = true;
+    /// <summary>display it sits on (device name; empty = main display)</summary>
+    public string BildirimEkran { get; set; } = "";
+    /// <summary>sag (right) | sol (left)</summary>
+    public string BildirimKenar { get; set; } = "sag";
+    /// <summary>a "look at this" card opens the panel by itself</summary>
+    public bool BildirimOtoAc { get; set; } = true;
+    /// <summary>a panel a card opened closes after this many seconds if you never move to it (0 = stays)</summary>
+    public int BildirimOtoKapat { get; set; } = 12;
+    /// <summary>clicking anywhere else closes the open panel</summary>
+    public bool BildirimDisariTik { get; set; } = true;
+    /// <summary>handle on the edge while closed: hep (always) | gerekince (only while jobs run or cards are unread)</summary>
+    public string BildirimTutamac { get; set; } = "hep";
+    /// <summary>where you dragged the handle along the edge (0 = top, 1 = bottom); the panel opens centred on it</summary>
+    public double BildirimTutamacKonum { get; set; } = 0.5;
+
     // ---------- layout ----------
     /// <summary>screen the work area lives on (device name; empty = main screen)</summary>
     public string Ekran { get; set; } = "";
@@ -138,7 +156,7 @@ class Ayarlar
             ["sola"] = "Oemcomma", ["saga"] = "OemPeriod",
             ["alanTam"] = "F", ["alanSol"] = "OemOpenBrackets", ["alanSag"] = "OemCloseBrackets",
             ["alanSol23"] = "", ["alanSag23"] = "", ["alan"] = "A",
-            ["dizilim"] = "L", ["diz"] = "T", ["gizle"] = "H", ["duraklat"] = "P", ["rehber"] = "K", ["ekran"] = "M",
+            ["dizilim"] = "L", ["diz"] = "T", ["gizle"] = "H", ["duraklat"] = "P", ["rehber"] = "K", ["ekran"] = "M", ["bildirim"] = "B",
         };
         for (int i = 1; i <= 9; i++) { k["git" + i] = i.ToString(); k["yeni" + i] = ""; }
         foreach (var a in k.Keys.ToList()) if (k[a] != "") k[a] = Mod + "+" + k[a];
