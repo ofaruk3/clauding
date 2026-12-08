@@ -78,6 +78,7 @@ static partial class N
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+    [DllImport("dwmapi.dll")] public static extern int DwmFlush();
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     public static void TusBas(Keys k) { keybd_event((byte)k, 0, 0, UIntPtr.Zero); keybd_event((byte)k, 0, 2 /*KEYUP*/, UIntPtr.Zero); }
     public static void TusIn(Keys k, bool birak) => keybd_event((byte)k, 0, birak ? 2u : 0u, UIntPtr.Zero);

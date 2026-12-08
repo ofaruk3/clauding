@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "0.1.6",
+      "date": "2026-12-08",
+      "en": [
+        "Notification panel: opening a picture or video big no longer flickers. The panel first dims into the viewer's dark ground, and the screen switches only once the big view is really drawn, so no frame shows the panel stretched across the display or an old frame in the corner. Closing goes back the same way.",
+        "Notification panel: the panel no longer slides in as an empty dark box for its first frames; the slide starts once the panel is actually drawn.",
+        "Notification panel: moving straight from one job ring to the next on the closed handle now shows the second hover box whole (it used to come out cut off), and an open box follows the job's progress."
+      ],
+      "tr": [
+        "Bildirim paneli: bir görseli ya da videoyu büyük açarken seğirme yok. Panel önce görüntüleyicinin koyu zeminine kararıyor, ekran ancak büyük görünüm gerçekten çizildiğinde değişiyor; panelin bütün ekrana yayıldığı ya da köşede eski bir karenin göründüğü kare kalmadı. Kapanış da aynı yoldan geri dönüyor.",
+        "Bildirim paneli: panel ilk karelerinde boş koyu bir kutu olarak kaymıyor; kayma, panel gerçekten çizildikten sonra başlıyor.",
+        "Bildirim paneli: kapalı tutamaçta bir iş halkasından doğrudan alttakine geçince ikinci ipucu kutusu artık kesik değil, tam çıkıyor; açık kutu işin ilerlemesini de izliyor."
+      ]
+    },
+    {
       "version": "0.1.5",
       "date": "2026-12-08",
       "en": [

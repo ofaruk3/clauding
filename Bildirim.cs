@@ -336,6 +336,7 @@ sealed class Bildirimler : IDisposable
             case "ac": panel.Ac(oto: false); break;
             case "kapat": panel.Kapat(); break;
             case "kayBasladi": panel.KayBasladi(); break;
+            case "kayIsaret": panel.KayIsaret(m.GetProperty("y").GetDouble()); break;
             case "tutamacYer": ayar.BildirimTutamacKonum = Math.Clamp(m.GetProperty("oran").GetDouble(), 0, 1); ayarKaydet(); break;
             case "panelBoy": panel.PanelBoy(m.GetProperty("y").GetDouble(), m.GetProperty("h").GetDouble()); break;
             case "ipucu":
@@ -476,6 +477,8 @@ sealed class BildirimPaneli : WebPencere
     volatile bool animVar; int animKare; // a slide is running (frames come from a timing thread, see AnimBaslat)
     readonly System.Windows.Forms.Timer bekleZ = new() { Interval = 150 };
     readonly System.Windows.Forms.Timer gosterZ = new() { Interval = 90 };
+    readonly System.Windows.Forms.Timer genisZ = new() { Interval = 8 };
+    readonly System.Windows.Forms.Timer kayZ = new() { Interval = 8 };
     readonly HashSet<char> suruculer = new();
     CoreWebView2? cw;
     readonly N.LowLevelProc fareCb;
@@ -496,9 +499,13 @@ sealed class BildirimPaneli : WebPencere
     {
         this.ayar = ayar;
         Text = "Clauding notifications";
-        BackColor = Color.FromArgb(22, 19, 23);
+        // what a resizing WebView2 shows before it has drawn the new size: the viewer's dark ground (see Genis)
+        BackColor = Color.FromArgb(9, 8, 10);
+        web.DefaultBackgroundColor = BackColor;
         bekleZ.Tick += (_, _) => KayBasladi();
         gosterZ.Tick += (_, _) => { gosterZ.Stop(); if (kip == Kip.Kapali && !kapaniyor) TutamacBolgesi(); };
+        genisZ.Tick += (_, _) => GenisDenetle();
+        kayZ.Tick += (_, _) => KayDenetle();
         fareCb = FareKanca;
         SystemEvents_Bagla();
     }
@@ -607,6 +614,7 @@ sealed class BildirimPaneli : WebPencere
     /// <summary>Display or edge setting changed, or the displays did.</summary>
     public void Yerlestir()
     {
+        Gonder(GenisYeri());
         if (kip == Kip.Panel && !aciliyor && !kapaniyor) Bounds = PanelYeri();
         else if (kip == Kip.Genis) Bounds = Ekran().WorkingArea;
         else if (kip == Kip.Kapali && !kapaniyor) { if (Visible) Bounds = KapaliYeri(); TutamacYenile(); }
@@ -629,15 +637,19 @@ sealed class BildirimPaneli : WebPencere
     }
 
     /// <summary>The panel's rectangle in window pixels (whole window until the page has said).</summary>
-    Rectangle PanelIci()
+    Rectangle PanelIci() => PanelIci(Size);
+    Rectangle PanelIci(Size s)
     {
-        if (panelCssH <= 0) return new Rectangle(0, 0, Width, Height);
+        if (panelCssH <= 0) return new Rectangle(0, 0, s.Width, s.Height);
         double k = Olcek(Ekran());
-        int y = (int)Math.Round(panelCssY * k), h = Math.Min(Height - y, (int)Math.Ceiling(panelCssH * k));
-        return new Rectangle(0, y, Width, Math.Max(1, h));
+        int y = (int)Math.Round(panelCssY * k), h = Math.Min(s.Height - y, (int)Math.Ceiling(panelCssH * k));
+        return new Rectangle(0, y, s.Width, Math.Max(1, h));
     }
 
     Rectangle PanelEkrani() { var p = PanelIci(); p.Offset(Location); return p; }
+
+    /// <summary>The open panel on the screen, whatever size the window has right now (the viewer makes it bigger).</summary>
+    Rectangle PanelEkranYeri() { var p = PanelYeri(); var i = PanelIci(p.Size); i.Offset(p.Location); return i; }
 
     public void TutamacBoy(double h, double y)
     {
@@ -683,17 +695,62 @@ sealed class BildirimPaneli : WebPencere
         if (Bounds != yer) Bounds = yer;
         if (!Visible) Show();
         N.SetWindowPos(Handle, new IntPtr(-1) /*HWND_TOPMOST*/, 0, 0, 0, 0, N.SWP_NOMOVE | N.SWP_NOSIZE | N.SWP_NOACTIVATE);
+        Gonder(GenisYeri());
         Gonder(new { t = "mod", v = "acik" });
         Gonder(new { t = "kay", v = "gir", ms = AcilisMs });
-        bekleZ.Stop(); bekleZ.Start(); // the page says when its slide started; if it does not, start anyway
+        bekleZ.Stop(); kayNokta = null; kayBaslatildi = false; kayIstek = DateTime.Now; kayZ.Stop(); kayZ.Start();
         KancaKur();
         Acildi?.Invoke();
+    }
+
+    // The page's frames reach the screen 30-50 ms after it draws them (and its first open frame is heavy: images, blurs,
+    // the sky), so a region opened on the page's word used to run ahead of what was on screen: 40-50 ms of an empty dark
+    // panel sliding in (measured 2026-12-08). Both starts are now read off the screen: the page draws the panel in place
+    // with a tiny marker in the window's docked edge column and says where (kayIsaret); a 2 px strip of the window shows
+    // just that. Marker on screen = the panel is drawn: kayBasla, the page starts its slide and drops the marker.
+    // Marker gone from the screen = the slide's first frame is there: the region starts the same curve from that moment.
+    Point? kayNokta; DateTime kayIstek; bool kayBaslatildi;
+
+    public void KayIsaret(double y)
+    {
+        if (!aciliyor || animVar) return;
+        double k = Olcek(Ekran());
+        int n = Math.Max(1, (int)Math.Round(2 * k)), yy = (int)Math.Round(y * k), x = Sagda ? Width - n : 0;
+        Bolge(new Rectangle(x, yy, n, (int)Math.Ceiling(6 * k)));
+        kayNokta = new Point(Left + x + n / 2, Top + yy + (int)Math.Round(3 * k));
+    }
+
+    void KayDenetle()
+    {
+        if (!aciliyor || animVar) { kayZ.Stop(); return; }
+        double ms = (DateTime.Now - kayIstek).TotalMilliseconds;
+        if (!kayBaslatildi)
+        {
+            if (ms < 400 && !(kayNokta is { } p && EkrandaIsaret(p))) return; // never stuck closed
+            kayBaslatildi = true; kayIstek = DateTime.Now;
+            Gonder(new { t = "kayBasla" });
+            return;
+        }
+        if (ms < 300 && kayNokta is { } q && EkrandaIsaret(q)) return;
+        KayBasladi();
+    }
+
+    /// <summary>The screen shows the page's marker colour at p (see .genis-isaret / .kay-isaret in bildirim.css).</summary>
+    bool EkrandaIsaret(Point p)
+    {
+        try
+        {
+            using (var g = Graphics.FromImage(isaretBmp)) g.CopyFromScreen(p, Point.Empty, new Size(1, 1));
+            var c = isaretBmp.GetPixel(0, 0);
+            return Math.Abs(c.R - IsaretRengi.R) <= 3 && Math.Abs(c.G - IsaretRengi.G) <= 3 && Math.Abs(c.B - IsaretRengi.B) <= 3;
+        }
+        catch { return false; }
     }
 
     /// <summary>The page started sliding the panel in: reveal the window by the same curve, a hair behind it.</summary>
     public void KayBasladi()
     {
-        bekleZ.Stop();
+        bekleZ.Stop(); kayZ.Stop();
         if (!aciliyor || animVar) return;
         animBas = DateTime.Now; AnimBaslat();
     }
@@ -712,7 +769,7 @@ sealed class BildirimPaneli : WebPencere
     void Kare()
     {
         double sure = aciliyor ? AcilisMs : KapanisMs;
-        double gecen = (DateTime.Now - animBas).TotalMilliseconds - (aciliyor ? 24 : 0); // opening: stay a frame behind the page
+        double gecen = (DateTime.Now - animBas).TotalMilliseconds - (aciliyor ? 8 : 0); // opening: a hair behind what is on screen
         double p = Math.Clamp(gecen / sure, 0, 1);
         double oran = aciliyor ? 1 - Math.Pow(1 - p, 4) : 1 - p * p * p; // quart out / cubic in, same as the page
         if (p < 1) { Gorunen((int)Math.Round(Width * oran)); return; }
@@ -797,38 +854,103 @@ sealed class BildirimPaneli : WebPencere
 
     // ---------- the big viewer ----------
 
+    /// <summary>Where the panel sits inside the big viewer window (CSS px). Sent ahead of time: the page switches its
+    /// layout itself in the very frame the window changes size (a message sent with the resize could arrive a frame
+    /// late, and that frame showed the panel stretched across the whole display).</summary>
+    object GenisYeri()
+    {
+        var e = Ekran(); var a = e.WorkingArea; var p = PanelYeri(); double k = Olcek(e);
+        return new
+        {
+            t = "genisYer", pw = PanelCss,
+            ust = Math.Round((p.Top - a.Top) / k), alt = Math.Round((a.Bottom - p.Bottom) / k),
+            yan = Math.Round(Sagda ? (a.Right - p.Right) / k : (p.Left - a.Left) / k),
+        };
+    }
+
+    bool genisGorunur;
+
+    /// <summary>
+    /// The big viewer. A resized WebView2 keeps showing an old frame in its top-left corner (sometimes one from well
+    /// before) until the new size reaches the screen, and how long that takes varies (30-400 ms measured), so the window
+    /// never shows more than the panel's own rectangle while its size is changing. Opening: the page has already dimmed
+    /// the panel to the viewer's ground; the window grows showing only the panel's rectangle, where the page's big layout
+    /// draws a small marker in a colour of its own (an old frame is anchored at the window's top-left, far from there);
+    /// once the screen shows that colour there, the big layout really is on screen and the whole window is shown
+    /// (GenisHazir). Closing: the picture fades, the window
+    /// is clipped back to the (dimmed) panel and only then shrunk; the page lights the panel up after.
+    /// </summary>
     public void Genis(bool v)
     {
         if (v)
         {
             if (kip != Kip.Panel || aciliyor || kapaniyor) return;
-            kip = Kip.Genis;
-            var e = Ekran(); var a = e.WorkingArea; var p = PanelYeri(); double k = Olcek(e);
-            Gonder(new
-            {
-                t = "genis", v = true, pw = PanelCss,
-                ust = Math.Round((p.Top - a.Top) / k), alt = Math.Round((a.Bottom - p.Bottom) / k),
-                yan = Math.Round(Sagda ? (a.Right - p.Right) / k : (p.Left - a.Left) / k),
-            });
+            var a = Ekran().WorkingArea;
+            var pe = PanelEkranYeri(); pe.Offset(-a.X, -a.Y);
+            kip = Kip.Genis; genisGorunur = false;
+            Gonder(GenisYeri());
+            // right after a composition, so the new region and the new size reach the screen in the same one
+            N.DwmFlush();
+            Yuvarlak(pe);
+            isaretNokta = new Point(a.X + pe.X + pe.Width / 2, a.Y + pe.Y + (int)Math.Round(7 * Olcek(Ekran())));
             Bounds = a;
-            Bolge(null);
-            // Esc and the arrow keys need the keyboard while a picture is up; you clicked it, so taking focus is expected
-            oncekiOn = N.GetForegroundWindow();
-            Etkinlesebilir(true);
-            OneAl();
+            genisBas = DateTime.Now;
+            genisZ.Stop(); genisZ.Start();
         }
         else
         {
             if (kip != Kip.Genis) return;
+            genisZ.Stop();
             kip = Kip.Panel;
-            Gonder(new { t = "genis", v = false });
-            Bounds = PanelYeri();
+            var a = Bounds; var pe = PanelEkranYeri(); pe.Offset(-a.X, -a.Y);
+            N.DwmFlush();
+            Yuvarlak(pe);           // the big frame still has the (dimmed) panel right there
+            N.DwmFlush();
+            Bounds = PanelYeri();   // the page lays the panel out for the small window in this same resize
             Gorunen(Width);
             Etkinlesebilir(false);
-            if (oncekiOn != IntPtr.Zero && N.IsWindow(oncekiOn)) N.SetForegroundWindow(oncekiOn);
-            oncekiOn = IntPtr.Zero;
+            if (genisGorunur && oncekiOn != IntPtr.Zero && N.IsWindow(oncekiOn)) N.SetForegroundWindow(oncekiOn);
+            oncekiOn = IntPtr.Zero; genisGorunur = false;
             fareGeldi = true; fareCikis = DateTime.MaxValue;
         }
+    }
+
+    DateTime genisBas;
+    readonly Bitmap isaretBmp = new(1, 1);
+    static readonly Color IsaretRengi = Color.FromArgb(10, 40, 12); // .genis-isaret / .kay-isaret in bildirim.css
+
+    Point isaretNokta; // on the screen: the middle of the marker the big layout draws at the top of the panel
+
+    void GenisDenetle()
+    {
+        if (kip != Kip.Genis || genisGorunur) { genisZ.Stop(); return; }
+        if (EkrandaIsaret(isaretNokta) || (DateTime.Now - genisBas).TotalMilliseconds > 1500) GenisHazir(); // never stuck dark
+    }
+
+    /// <summary>The big layout is on the screen: show the whole window and take the keyboard.</summary>
+    void GenisHazir()
+    {
+        genisZ.Stop();
+        if (kip != Kip.Genis || genisGorunur) return;
+        genisGorunur = true;
+        Bolge(null);
+        Gonder(new { t = "genisGoster" });
+        // Esc and the arrow keys need the keyboard while a picture is up; you clicked it, so taking focus is expected
+        oncekiOn = N.GetForegroundWindow();
+        Etkinlesebilir(true);
+        OneAl();
+    }
+
+    void Yuvarlak(Rectangle p)
+    {
+        int r = (int)Math.Round(12 * Olcek(Ekran()));
+        var hr = CreateRoundRectRgn(p.Left, p.Top, p.Right + 1, p.Bottom + 1, 2 * r, 2 * r);
+        var yeni = Region.FromHrgn(hr);
+        DeleteObject(hr);
+        var eski = Region;
+        Region = yeni;
+        eski?.Dispose();
+        Cerceve(false);
     }
 
     void Etkinlesebilir(bool v)
@@ -927,7 +1049,7 @@ sealed class BildirimPaneli : WebPencere
     {
         KancaKaldir();
         AnimDurdur();
-        if (disposing) { bekleZ.Dispose(); gosterZ.Dispose(); }
+        if (disposing) { bekleZ.Dispose(); gosterZ.Dispose(); genisZ.Dispose(); kayZ.Dispose(); isaretBmp.Dispose(); }
         base.Dispose(disposing);
     }
 

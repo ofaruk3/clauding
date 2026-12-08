@@ -326,13 +326,54 @@ const lb = $('.lightbox'), toastEl = $('.toast');
 let lbListe = [], lbSira = 0, lbNot = null;
 function toast(m) { toastEl.textContent = m; toastEl.classList.add('acik'); clearTimeout(toastEl._z); toastEl._z = setTimeout(() => toastEl.classList.remove('acik'), 2000); }
 
-// görüntüleyici: pencere o an ekranın tamamına büyür (Clauding), kapanınca panele döner
-function lightbox(n, i = 0) {
-  lbNot = n; lbListe = n.tur === 'video' ? [n.video] : n.gorseller; lbSira = i;
-  gonder({ t: 'genis', v: true });
-  lbCiz();
-  requestAnimationFrame(() => lb.classList.add('acik'));
+// görüntüleyici: pencere o an ekranın tamamına büyür (Clauding), kapanınca panele döner.
+// Boyu değişen WebView2 yeni boyu ekrana getirene kadar eski bir kareyi sol üst köşede gösterir (süresi 30-400 ms
+// arası değişiyor); bu arada ekranda ne olacağını biz seçiyoruz (Ömer 2026-12-08: "açılırken seğirme ... anlık kare"):
+//  açılış: önce panel görüntüleyicinin zeminiyle kararır (küçük pencerede) → Clauding büyütür, o sırada yalnız panelin
+//  yeri (zaten karanlık) görünür → sayfa büyük düzeni boyun değiştiği karede kurar (resize, yakalama aşaması) ve
+//  panelin tepesine minik bir işaret rengi koyar → Clauding o rengi ekranda orada görünce pencerenin
+//  tamamını açar ve "genisGoster" der → görsel belirir.
+//  kapanış: görsel söner, zemin kalır → Clauding pencereyi panelin yerine kırpıp küçültür → sayfa küçük düzeni kurar,
+//  birkaç kare bekler → zemin açılır, panel geri gelir.
+let G = { pw: 404, ust: 0, alt: 0, yan: 0 }, genisIstek = false, genisZ = 0;
+const KARART_MS = 160, BOY_BEKLE_MS = 110; // kapanışta küçük boyun ekrana gelmesi için (o arada panelin yeri karanlık)
+const isaret = document.createElement('i'); isaret.className = 'genis-isaret'; document.body.appendChild(isaret);
+const BUYUK = () => innerWidth > G.pw + 40;
+function genisDuzen(v) {
+  document.body.classList.toggle('genis', v);
+  if (!v) document.body.classList.remove('genis-bekle');
+  document.documentElement.style.setProperty('--pw', v ? G.pw + 'px' : '100vw');
+  ['ust', 'alt', 'yan'].forEach((k) => document.documentElement.style.setProperty('--' + k, v ? G[k] + 'px' : '0px'));
+  panelKonum(); sonPanel = '';
 }
+function kareSonra(ms, f) { const t0 = performance.now(); const d = () => (performance.now() - t0 >= ms ? f() : requestAnimationFrame(d)); requestAnimationFrame(d); }
+// yakalama aşamasında: öteki resize dinleyicileri (gökyüzü, yıldızlar) paneli yeni düzende ölçsün
+addEventListener('resize', () => {
+  if (genisIstek && !document.body.classList.contains('genis') && BUYUK()) {
+    genisDuzen(true); clearTimeout(genisZ);
+    // işaret: panelin tepesinin ortasında, karartmanın üstünde; Clauding bunu ekranda orada görünce pencereyi açar
+    const r = panel.getBoundingClientRect();
+    isaret.style.left = Math.round(r.left + r.width / 2 - 3) + 'px'; isaret.style.top = Math.round(r.top + 4) + 'px';
+    document.body.classList.add('genis-bekle');
+  } else if (document.body.classList.contains('genis') && !BUYUK()) {
+    genisDuzen(false); requestAnimationFrame(panelBildir);
+    kareSonra(BOY_BEKLE_MS, () => { if (genisIstek) return; lb.classList.remove('karart'); setTimeout(() => { if (!genisIstek && !lb.classList.contains('karart')) lb.innerHTML = ''; }, 300); });
+  }
+}, true);
+function lightbox(n, i = 0) {
+  if (genisIstek) return;
+  lbNot = n; lbListe = n.tur === 'video' ? [n.video] : n.gorseller; lbSira = i;
+  lbCiz();
+  genisIstek = true;
+  lb.classList.add('karart');
+  if (!host) { lb.classList.add('acik'); return; } // tarayıcıda önizleme: pencere yok, doğrudan aç
+  // görsel kararma sürerken çözülür: büyük ekranda ilk karede hazır olsun (yoksa ekran bir an boş karanlık kalıyordu)
+  const m = lb.querySelector('img, video');
+  const hazir = !m ? null : m.tagName === 'IMG' ? m.decode().catch(() => {}) : new Promise((r) => { if (m.readyState >= 2) r(); else m.addEventListener('loadeddata', r, { once: true }); });
+  Promise.all([bekle(KARART_MS), Promise.race([hazir, bekle(450)])]).then(() => { if (genisIstek) gonder({ t: 'genis', v: true }); });
+  clearTimeout(genisZ); genisZ = setTimeout(() => { if (!document.body.classList.contains('genis')) lbBitir(); }, KARART_MS + 1500); // Clauding büyütmediyse
+}
+function lbBitir() { genisIstek = false; lb.classList.remove('acik', 'karart'); setTimeout(() => { if (!genisIstek) lb.innerHTML = ''; }, 300); }
 function lbCiz() {
   const m = lbListe[lbSira]; if (!m) return;
   const video = lbNot.tur === 'video';
@@ -342,8 +383,9 @@ function lbCiz() {
 }
 function lbKapat() {
   if (!lb.classList.contains('acik')) return;
-  lb.classList.remove('acik');
-  setTimeout(() => { lb.innerHTML = ''; gonder({ t: 'genis', v: false }); }, 280);
+  if (!host) { lbBitir(); return; }
+  lb.classList.remove('acik'); // görsel söner, zemin (karart) pencere küçülene kadar kalır
+  setTimeout(() => { genisIstek = false; gonder({ t: 'genis', v: false }); }, 280);
 }
 lb.addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -554,6 +596,7 @@ function tutamacCiz() {
   }).join('');
   const r = $('.tutamac .rozet'); r.textContent = okunmamis; r.classList.toggle('var', okunmamis > 0);
   boyBildir();
+  ipucuTazele();
 }
 let sonBoy = 0, sonY = 0;
 function boyBildir() {
@@ -604,8 +647,8 @@ function panelKonum() {
 
 // halkanın ya da sayacın üstüne gelince: neye ait olduğu, tutamacın solunda (Clauding pencerenin o kısmını da gösterir)
 const ipucuEl = document.createElement('div'); ipucuEl.className = 'tut-ipucu'; document.body.appendChild(ipucuEl);
-let ipucuNe = null;
-function ipucuGoster(hedef) {
+let ipucuNe = null, ipucuSira = 0;
+function ipucuGoster(hedef, yenile = false) {
   let html = '';
   if (hedef.dataset.g) {
     const g = gorevler.find((x) => x.id === hedef.dataset.g); if (!g || !g.veri) return ipucuGizle();
@@ -616,19 +659,39 @@ function ipucuGoster(hedef) {
     const son = [...document.querySelectorAll('.notlar .not:not(.goruldu) .bas')].slice(0, 3).map((b) => `<span class="ayr">${kac(b.textContent)}</span>`).join('');
     html = `<b>${T('yeniKart', okunmamis)}</b>${son}`;
   }
-  if (ipucuNe === hedef && ipucuEl.classList.contains('acik')) return;
+  const acikti = ipucuEl.classList.contains('acik');
+  if (ipucuNe === hedef && acikti && !yenile) return;
+  const sira = ++ipucuSira;
+  // going straight from one ring to the next: hide the old box (window region first) before the new one is drawn,
+  // so no frame shows the new box cut to the old one's shape
+  if (acikti && !yenile) gonder({ t: 'ipucu', v: false });
   ipucuNe = hedef;
+  ipucuEl.classList.toggle('yenile', yenile); // a progress update on the ring under the mouse: no fade-in again
+  ipucuEl.style.visibility = yenile ? '' : 'hidden';
+  // measure at the left edge: left where the previous box was, a longer text would wrap to the narrower space there
+  // and the box would grow again once moved (the window region was cut to the wrong size: Ömer's "second tooltip is broken")
+  ipucuEl.style.left = '0px'; ipucuEl.style.top = '0px';
   ipucuEl.innerHTML = html; ipucuEl.classList.add('acik');
   const t = $('.tutamac').getBoundingClientRect(), h = hedef.getBoundingClientRect(), r = ipucuEl.getBoundingClientRect();
   const sol = document.body.classList.contains('sol');
   const x = sol ? t.right + 8 : t.left - 8 - r.width;
   const y = Math.max(4, Math.min(innerHeight - r.height - 4, h.top + h.height / 2 - r.height / 2));
   ipucuEl.style.left = x + 'px'; ipucuEl.style.top = y + 'px';
-  gonder({ t: 'ipucu', v: true, x: Math.floor(x), y: Math.floor(y), w: Math.ceil(r.width), h: Math.ceil(r.height) });
+  const bildir = () => { if (sira === ipucuSira && ipucuEl.classList.contains('acik')) gonder({ t: 'ipucu', v: true, x: Math.floor(x), y: Math.floor(y), w: Math.ceil(r.width), h: Math.ceil(r.height) }); };
+  // draw the box first, open the window region a frame later (an opened region never shows a stale frame)
+  requestAnimationFrame(() => { if (sira !== ipucuSira) return; ipucuEl.style.visibility = ''; requestAnimationFrame(bildir); });
 }
 function ipucuGizle() {
   if (!ipucuEl.classList.contains('acik')) return;
-  ipucuEl.classList.remove('acik'); ipucuNe = null; gonder({ t: 'ipucu', v: false });
+  const sira = ++ipucuSira;
+  ipucuNe = null; gonder({ t: 'ipucu', v: false }); // region first, then the box goes (no frame of an empty box)
+  requestAnimationFrame(() => { if (sira === ipucuSira) ipucuEl.classList.remove('acik'); });
+}
+// the handle's rings are redrawn on every progress update: keep the open box on the same job, with its new numbers
+function ipucuTazele() {
+  if (!ipucuNe || !ipucuEl.classList.contains('acik')) return;
+  const yeni = ipucuNe.dataset.g ? $(`.tutamac svg[data-g="${CSS.escape(ipucuNe.dataset.g)}"]`) : ipucuNe.classList.contains('var') ? ipucuNe : null;
+  if (yeni && document.body.classList.contains('kapali')) ipucuGoster(yeni, true); else ipucuGizle();
 }
 $('.tutamac').addEventListener('pointerover', (e) => { const h = e.target.closest('svg[data-g], .rozet.var'); if (h) ipucuGoster(h); else ipucuGizle(); });
 $('.tutamac').addEventListener('pointerleave', ipucuGizle);
@@ -657,17 +720,25 @@ function metinleriYaz() {
   tarihYaz(); yildizMetni(); yerlesim();
   const b = $('.notlar .bos-not'); if (b) b.textContent = T('bosNot');
 }
-// Clauding pencereyi kenardan kırparak açar; panel aynı eğriyle kayar (açılışta önce sayfa başlar, kapanışta pencere)
-let kayAnim = null;
+// Clauding pencereyi kenardan kırparak açar; panel aynı eğriyle kayar (açılışta önce sayfa başlar, kapanışta pencere).
+// Açılışta panel önce yerinde çizilir (pencere o sırada yalnız 2 px'lik kenar sütununu gösterir, panel görünmez) ve o
+// sütuna minik bir işaret konur; Clauding işareti ekranda görünce (panel çizilmiş, ekranda) "kayBasla" der, kayma o
+// zaman başlar. Yoksa panel ilk kez dışarıdan girerken henüz çizilmemiş oluyor (görünür alanın dışı çizilmez), pencere
+// 40-50 ms boş koyu bir panel açıyordu (2026-12-08 ölçümü).
+let kayAnim = null, kayBekle = null;
+const kayIsaret = document.createElement('i'); kayIsaret.className = 'kay-isaret'; document.body.appendChild(kayIsaret);
 function kay(v, ms) {
   if (kayAnim) { kayAnim.cancel(); kayAnim = null; }
+  kayBekle = null;
   const yon = document.body.classList.contains('sol') ? -1 : 1;
   if (v === 'gir') {
     let n = 0;
     const bas = () => {
       if (innerWidth < 200 && n++ < 40) return requestAnimationFrame(bas); // pencere daha tutamaç boyunda
-      kayAnim = panel.animate([{ transform: `translateX(${yon * panel.offsetWidth}px)` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.25, 1, .5, 1)' });
-      gonder({ t: 'kayBasladi' });
+      kayBekle = { yon, ms };
+      const r = panel.getBoundingClientRect(), y = Math.round(r.top + Math.min(r.height, innerHeight - r.top) / 2);
+      kayIsaret.style.top = y + 'px'; document.body.classList.add('kay-bekle');
+      requestAnimationFrame(() => gonder({ t: 'kayIsaret', y }));
     };
     requestAnimationFrame(bas);
   } else {
@@ -676,10 +747,11 @@ function kay(v, ms) {
 }
 function mod(m) {
   if (kayAnim && m === 'kapali') { kayAnim.cancel(); kayAnim = null; }
+  if (m === 'kapali') document.body.classList.remove('kay-bekle');
   document.body.classList.toggle('acik', m === 'acik');
   document.body.classList.toggle('kapali', m !== 'acik');
   if (m === 'acik') { ipucuGizle(); sonPanel = ''; okunmamis = 0; requestAnimationFrame(() => { window.__alanBoyut && window.__alanBoyut(); yerlestir(); yerlesim(); panelBildir(); }); }
-  else { lb.classList.remove('acik'); lb.innerHTML = ''; tutamacCiz(); sonBoy = 0; requestAnimationFrame(boyBildir); }
+  else { lb.classList.remove('acik', 'karart'); lb.innerHTML = ''; genisIstek = false; tutamacCiz(); sonBoy = 0; requestAnimationFrame(boyBildir); }
 }
 function durumAl(d) {
   if (typeof d.tutamacOran === 'number') { tutOran = Math.max(0, Math.min(1, d.tutamacOran)); tutamacKonum(); }
@@ -705,13 +777,17 @@ const isle = (m) => {
     case 'gorevSil': gorevSil(m.id); break;
     case 'not': notAl(m.n, true); if (!document.body.classList.contains('acik')) { okunmamis++; tutamacCiz(); } break;
     case 'kay': kay(m.v, m.ms); break;
+    case 'kayBasla': document.body.classList.remove('kay-bekle');
+      if (kayBekle) {
+        const { yon, ms } = kayBekle; kayBekle = null;
+        kayAnim = panel.animate([{ transform: `translateX(${yon * panel.offsetWidth}px)` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.25, 1, .5, 1)' });
+        // Clauding işaretin ekrandan kalktığını görünce pencereyi aynı eğriyle açar
+      }
+      break;
     case 'toast': toast(T(m.k) || m.k); break;
     case 'notSil': notSil(m.id); break;
-    case 'genis': document.body.classList.toggle('genis', !!m.v);
-      document.documentElement.style.setProperty('--pw', m.v ? m.pw + 'px' : '100vw');
-      ['ust', 'alt', 'yan'].forEach((k) => document.documentElement.style.setProperty('--' + k, m.v ? m[k] + 'px' : '0px'));
-      sonPanel = ''; requestAnimationFrame(panelBildir);
-      break;
+    case 'genisGoster': document.body.classList.remove('genis-bekle'); if (genisIstek) lb.classList.add('acik'); break;
+    case 'genisYer': G = { pw: m.pw, ust: m.ust, alt: m.alt, yan: m.yan }; if (document.body.classList.contains('genis')) genisDuzen(true); break;
     case 'yeniGun': yildizlar.forEach((y) => y.el.remove()); yildizlar = []; cizgileriCiz(); yildizMetni(); tarihYaz(); break;
   }
 };

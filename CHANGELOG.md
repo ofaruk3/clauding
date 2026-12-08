@@ -4,6 +4,12 @@ The source of truth is [`web/changelog.json`](web/changelog.json) (English + Tur
 Every release needs an entry there first: the self-test fails when the top entry does not match the version being built,
 and the release workflow turns that entry into the GitHub release notes.
 
+## 0.1.6 · 2026-12-08
+
+- Notification panel: opening a picture or video big no longer flickers. The panel first dims into the viewer's dark ground, and the screen switches only once the big view is really drawn, so no frame shows the panel stretched across the display or an old frame in the corner. Closing goes back the same way.
+- Notification panel: the panel no longer slides in as an empty dark box for its first frames; the slide starts once the panel is actually drawn.
+- Notification panel: moving straight from one job ring to the next on the closed handle now shows the second hover box whole (it used to come out cut off), and an open box follows the job's progress.
+
 ## 0.1.5 · 2026-12-08
 
 - Notification panel: the handle now sits right on the edge of the display while the panel is closed, instead of floating a little inside it. The open panel keeps its small gap.
