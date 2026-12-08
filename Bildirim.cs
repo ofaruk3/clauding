@@ -568,6 +568,15 @@ sealed class BildirimPaneli : WebPencere
         return new Rectangle(Sagda ? a.Right - m - w : a.Left + m, a.Top + m, w, a.Height - 2 * m);
     }
 
+    /// <summary>Closed: the same window pushed out by the gap, so the handle sits on the display's edge
+    /// (the open panel keeps its gap). Only a move, never a resize: the page does not repaint.</summary>
+    Rectangle KapaliYeri()
+    {
+        var p = PanelYeri(); var a = Ekran().WorkingArea;
+        p.X = Sagda ? a.Right - p.Width : a.Left;
+        return p;
+    }
+
     /// <summary>
     /// The window always has the panel's size; closed, only the handle's part of it is shown (a region), so opening
     /// never has to resize the page (a resize makes WebView2 repaint late and the slide would be lost).
@@ -600,7 +609,7 @@ sealed class BildirimPaneli : WebPencere
     {
         if (kip == Kip.Panel && !aciliyor && !kapaniyor) Bounds = PanelYeri();
         else if (kip == Kip.Genis) Bounds = Ekran().WorkingArea;
-        else if (kip == Kip.Kapali && !kapaniyor) { if (Visible) Bounds = PanelYeri(); TutamacYenile(); }
+        else if (kip == Kip.Kapali && !kapaniyor) { if (Visible) Bounds = KapaliYeri(); TutamacYenile(); }
     }
 
     void SystemEvents_Bagla() => Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => { if (!IsDisposed) BeginInvoke(Yerlestir); };
@@ -641,7 +650,7 @@ sealed class BildirimPaneli : WebPencere
         if (kip != Kip.Kapali || kapaniyor) return;
         if (calisiyor && tutamacGerekli && !tamEkran)
         {
-            if (!Visible) { Bolge(Rectangle.Empty); Bounds = PanelYeri(); Show(); gosterZ.Stop(); gosterZ.Start(); }
+            if (!Visible) { Bolge(Rectangle.Empty); Bounds = KapaliYeri(); Show(); gosterZ.Stop(); gosterZ.Start(); }
             else if (!gosterZ.Enabled) TutamacBolgesi();
         }
         else if (Visible) Hide();
@@ -712,6 +721,8 @@ sealed class BildirimPaneli : WebPencere
         kapaniyor = false;
         kip = Kip.Kapali; otoAcildi = false;
         Bolge(Rectangle.Empty);
+        var kapali = KapaliYeri();
+        if (Bounds != kapali) Bounds = kapali; // hidden right now: the handle comes back on the edge
         Gonder(new { t = "mod", v = "kapali" });
         Kapandi?.Invoke();
         if (calisiyor && tutamacGerekli && !tamEkran) { gosterZ.Stop(); gosterZ.Start(); }

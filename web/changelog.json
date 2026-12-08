@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.5",
+      "date": "2026-12-08",
+      "en": [
+        "Notification panel: the handle now sits right on the edge of the display while the panel is closed, instead of floating a little inside it. The open panel keeps its small gap."
+      ],
+      "tr": [
+        "Bildirim paneli: panel kapalıyken tutamaç artık biraz içeride havada durmak yerine ekranın kenarına yapışık duruyor. Açık panel küçük boşluğunu koruyor."
+      ]
+    },
+    {
       "version": "0.1.4",
       "date": "2026-12-08",
       "en": [

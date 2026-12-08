@@ -4,6 +4,10 @@ The source of truth is [`web/changelog.json`](web/changelog.json) (English + Tur
 Every release needs an entry there first: the self-test fails when the top entry does not match the version being built,
 and the release workflow turns that entry into the GitHub release notes.
 
+## 0.1.5 · 2026-12-08
+
+- Notification panel: the handle now sits right on the edge of the display while the panel is closed, instead of floating a little inside it. The open panel keeps its small gap.
+
 ## 0.1.4 · 2026-12-08
 
 - Notification panel: a panel on the edge of a display where Claude shows you things instead of leaving a file path or opening a window. Images, videos, links, files and short notes arrive as cards; click a card to open it, swipe it sideways to dismiss it, middle-click it to keep it for later.
