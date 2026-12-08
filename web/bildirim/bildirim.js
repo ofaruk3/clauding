@@ -15,6 +15,7 @@ const METIN = {
     simdi: 'şimdi', dkOnce: (n) => `${n} dk önce`, saOnce: (n) => `${n} sa önce`, dun: 'dün',
     ay: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
     buyut: '▶ büyüt', gorsel: (n) => `${n} görsel`, bitti: 'Bitti', yok: 'Dosya bulunamadı', yeniKart: (n) => `${n} yeni kart`, suruyor: 'sürüyor',
+    sn: 'sn', dk: 'dk', sa: 'sa',
   },
   en: {
     isSuruyor: 'running', isYok: 'nothing running', yildizN: (n) => `${n} star${n === 1 ? '' : 's'} today`, yildizYok: 'no stars yet today',
@@ -24,6 +25,7 @@ const METIN = {
     simdi: 'now', dkOnce: (n) => `${n} min ago`, saOnce: (n) => `${n} h ago`, dun: 'yesterday',
     ay: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
     buyut: '▶ expand', gorsel: (n) => `${n} images`, bitti: 'Done', yok: 'File not found', yeniKart: (n) => `${n} new card${n === 1 ? '' : 's'}`, suruyor: 'running',
+    sn: 's', dk: 'min', sa: 'h',
   },
 };
 let DIL = 'tr';
@@ -415,7 +417,39 @@ function goruldu(el) {
 // ---------- görevler (oturum başına iş: yüzde ya da adım) ----------
 const gorevKutu = $('.gorevler');
 let gorevler = []; // {id, el, veri, cikiyor}
-const BOSLUK = 10, GENIS_H = 112, DAR_H = 178;
+const BOSLUK = 10, GENIS_H = 112, DAR_H = 184;
+// a job with no percentage shows how long it has been running: "45 sn" in its first minute, then "12 dk", "1 sa 5 dk"
+const belirsiz = (v) => v && !v.bitti && v.yuzde == null && !(v.adimlar > 0);
+const gorevBas = (g) => (g.veri && g.veri.bas) || g.ilk;
+function gecen(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return [[s, T('sn')]];
+  const m = Math.floor(s / 60);
+  if (m < 60) return [[m, T('dk')]];
+  return m % 60 ? [[Math.floor(m / 60), T('sa')], [m % 60, T('dk')]] : [[m / 60, T('sa')]];
+}
+const gecenHtml = (ms) => gecen(ms).map(([n, b]) => `${n}<small>${b}</small>`).join('');
+const gecenYazi = (ms) => gecen(ms).map(([n, b]) => `${n} ${b}`).join(' ');
+function sureYaz(g) {
+  const y = g.el.querySelector('.yuzde'), ms = Date.now() - gorevBas(g), html = gecenHtml(ms);
+  if (g.sureHtml === html && y.dataset.sure === '1') return false;
+  g.sureHtml = html; y.dataset.sure = '1'; y.innerHTML = html; y.classList.toggle('uzun', gecen(ms).length > 1);
+  return true;
+}
+// one timer for all of them: every second while one is in its first minute, otherwise when the next minute turns
+let sureZ = 0;
+function sureTazele() {
+  clearTimeout(sureZ);
+  let sonraki = Infinity, ipucuDegisti = false;
+  for (const g of gorevler) {
+    if (g.cikiyor || !belirsiz(g.veri)) continue;
+    if (sureYaz(g) && ipucuNe && ipucuNe.dataset.g === g.id) ipucuDegisti = true;
+    const ms = Math.max(0, Date.now() - gorevBas(g));
+    sonraki = Math.min(sonraki, ms < 60000 ? 1000 - (ms % 1000) : 60000 - (ms % 60000));
+  }
+  if (ipucuDegisti) ipucuTazele();
+  if (sonraki < Infinity) sureZ = setTimeout(sureTazele, sonraki + 15);
+}
 function yerlesim() {
   const aktif = gorevler.filter((g) => !g.cikiyor);
   const W = gorevKutu.clientWidth, tek = aktif.length % 2 === 1;
@@ -452,10 +486,13 @@ function gorevGuncelle(g, v) {
   }
   g.veri = v;
   const e = g.el;
-  e.title = v.oturum || '';
+  e.title = v.baslik || ''; // the title shows 2 lines at most
   e.querySelector('.otr').textContent = v.oturum || '';
   e.querySelector('.bas').textContent = v.baslik || '';
   e.querySelector('.alt').textContent = v.bitti ? (v.alt || T('bitti')) : (v.alt || '');
+  const yz = e.querySelector('.yuzde'), svg = e.querySelector('.halka svg');
+  svg.classList.toggle('belirsiz', belirsiz(v));
+  if (!belirsiz(v)) { delete yz.dataset.sure; yz.classList.remove('uzun'); g.sureHtml = null; }
   if (e.dataset.adimli === '1') {
     const a = Math.min(v.adim || 0, v.adimlar);
     e.querySelectorAll('.seg').forEach((s, i) => { s.classList.toggle('on', i < a || v.bitti); s.classList.toggle('su', i === a && !v.bitti); });
@@ -464,10 +501,9 @@ function gorevGuncelle(g, v) {
     e.querySelector('.dolu').style.strokeDashoffset = C * (1 - Math.min(1, (v.bitti ? 100 : v.yuzde) / 100));
     e.querySelector('.yuzde').innerHTML = `${Math.round(v.bitti ? 100 : v.yuzde)}<small>%</small>`;
   } else {
-    // yüzdesi olmayan iş: halka yavaşça döner, ortada nokta
+    // yüzdesi olmayan iş: kısa bir yay yavaşça döner, ortada geçen süre
     e.querySelector('.dolu').style.strokeDashoffset = C * .78;
-    e.querySelector('.halka svg').classList.add('belirsiz');
-    e.querySelector('.yuzde').innerHTML = '<small>•••</small>';
+    if (!v.bitti) sureYaz(g);
   }
   e.classList.toggle('bitti', !!v.bitti);
 }
@@ -475,7 +511,7 @@ function gorevAl(v, anim) {
   let g = gorevler.find((x) => x.id === v.id);
   if (g && g.cikiyor) return;
   if (!g) {
-    g = { id: v.id, el: gorevEl(v), veri: null };
+    g = { id: v.id, el: gorevEl(v), veri: null, ilk: Date.now() };
     gorevKutu.appendChild(g.el); gorevler.push(g);
     const tr = g.el.style.transition; g.el.style.transition = 'none';
     yerlesim(); g.el.getBoundingClientRect(); g.el.style.transition = tr;
@@ -483,6 +519,7 @@ function gorevAl(v, anim) {
   }
   gorevGuncelle(g, v);
   tutamacCiz(); // yerlesim() above ran before the job had its data: draw the handle's rings again
+  sureTazele();
   if (v.bitti) gorevBitir(g, anim);
 }
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -653,7 +690,7 @@ function ipucuGoster(hedef, yenile = false) {
   if (hedef.dataset.g) {
     const g = gorevler.find((x) => x.id === hedef.dataset.g); if (!g || !g.veri) return ipucuGizle();
     const v = g.veri;
-    const ilerleme = v.yuzde != null ? `<em>${Math.round(v.yuzde)}%</em>` : v.adimlar ? `<em>${Math.min((v.adim || 0) + 1, v.adimlar)}/${v.adimlar}</em>` : `<em>•••</em>`;
+    const ilerleme = v.yuzde != null ? `<em>${Math.round(v.yuzde)}%</em>` : v.adimlar ? `<em>${Math.min((v.adim || 0) + 1, v.adimlar)}/${v.adimlar}</em>` : `<em>${gecenYazi(Date.now() - gorevBas(g))}</em>`;
     html = `<span class="otr">${kac(v.oturum || 'Claude')}</span><b>${kac(v.baslik || '')}</b><span class="ayr">${ilerleme}${kac(v.alt || T('suruyor'))}</span>`;
   } else {
     const son = [...document.querySelectorAll('.notlar .not:not(.goruldu) .bas')].slice(0, 3).map((b) => `<span class="ayr">${kac(b.textContent)}</span>`).join('');

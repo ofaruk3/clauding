@@ -9,6 +9,7 @@ and the release workflow turns that entry into the GitHub release notes.
 - Notification panel: opening a picture or video big no longer flickers. The panel first dims into the viewer's dark ground, and the screen switches only once the big view is really drawn, so no frame shows the panel stretched across the display or an old frame in the corner. Closing goes back the same way.
 - Notification panel: the panel no longer slides in as an empty dark box for its first frames; the slide starts once the panel is actually drawn.
 - Notification panel: moving straight from one job ring to the next on the closed handle now shows the second hover box whole (it used to come out cut off), and an open box follows the job's progress.
+- Notification panel: job cards read at a glance on both card sizes: the project on top, the job's title on up to two lines, and what it is doing right now underneath. A job with no percentage turns its ring slowly and shows how long it has been running (45 s, 12 min, 1 h 5 min); the handle's hover box shows the same.
 
 ## 0.1.5 · 2026-12-08
 
